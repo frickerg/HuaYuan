@@ -133,12 +133,14 @@ import { Speech } from '../core/speech';
     .q { margin: 18px 0; }
     .qtext { font-weight: 600; margin-bottom: 8px; }
     .choices { display: flex; flex-wrap: wrap; gap: 8px; }
-    .choice { font: inherit; border: 1px solid var(--line); background: var(--paper); padding: 8px 14px; border-radius: 10px; cursor: pointer; }
+    .choice { font: inherit; border: 2px solid var(--btn-bg); background: var(--btn-bg); color: var(--btn-text); padding: 8px 14px; border-radius: 10px; cursor: pointer; }
     .choice.zh { font-family: var(--zh); font-size: 1.05rem; }
-    .choice.picked { border-color: var(--ink); background: var(--paper-2); font-weight: 600; }
-    .choice.right { border-color: var(--jade); background: var(--jade-soft); color: var(--jade); font-weight: 600; }
-    .choice.wrong { border-color: var(--red); background: var(--red-soft); color: var(--red); text-decoration: line-through; }
+    .choice:hover:not(:disabled) { background: var(--btn-hover); }
+    .choice.picked { border-color: var(--blue); background: var(--btn-picked); font-weight: 600; }
+    .choice.right { border-color: var(--jade); background: var(--jade); color: var(--on-accent); font-weight: 600; }
+    .choice.wrong { border-color: var(--red); background: var(--red); color: var(--on-accent); text-decoration: line-through; }
     .choice:disabled { cursor: default; }
+    .choice:disabled:not(.right):not(.wrong) { opacity: .6; }
     .score { font-size: 1.5rem; font-weight: 700; }`,
 })
 export class Conversation implements OnDestroy {

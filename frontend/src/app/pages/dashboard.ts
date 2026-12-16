@@ -36,7 +36,7 @@ import { relativeDay, stepLabel } from '../shared/labels';
 
         <section class="tiles">
           <div class="tile panel"><div class="eyebrow">Due today</div><div class="num">{{ dueTotal() }}</div>
-            <div class="muted small">{{ s.dueToday.tones }} tones · {{ s.dueToday.words }} words · {{ s.dueToday.grammar }} grammar</div></div>
+            <div class="muted small">@if (s.dueToday.tones) { {{ s.dueToday.tones }} tones · }{{ s.dueToday.words }} words · {{ s.dueToday.grammar }} grammar</div></div>
           <div class="tile panel"><div class="eyebrow">New left today</div><div class="num">{{ s.newLeftToday }}</div>
             <div class="muted small">{{ s.currentStep === 'GRAMMAR' ? 'grammar points' : s.currentStep === 'TONES' ? 'tone items' : 'words' }}</div></div>
           <div class="tile panel"><div class="eyebrow">Reviewed today</div><div class="num">{{ s.reviewedToday }}</div>

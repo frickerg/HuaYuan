@@ -14,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 import io.mugen.huayuan.common.HuaYuanProperties;
 import io.mugen.huayuan.common.TimeService;
 import io.mugen.huayuan.content.ContentImporter;
+import io.mugen.huayuan.content.ContentService;
 
 /**
  * The learning path. Steps: TONES (unit 0), VOCABULARY, GRAMMAR; DONE when the last unit is complete.
@@ -36,9 +37,12 @@ public class ProgressService {
     private final TimeService time;
     private final ContentImporter importer;
     private final HuaYuanProperties props;
+    private final ContentService content;
 
-    public ProgressService(JdbcClient jdbc, TimeService time, ContentImporter importer, HuaYuanProperties props) {
+    public ProgressService(JdbcClient jdbc, TimeService time, ContentImporter importer, HuaYuanProperties props,
+                           ContentService content) {
         this.props = props;
+        this.content = content;
         this.jdbc = jdbc;
         this.time = time;
         this.importer = importer;
@@ -60,8 +64,8 @@ public class ProgressService {
     }
 
     public boolean isUnlocked(int unitId) {
-        Optional<Integer> previous = jdbc.sql("select id from unit where position < "
-                        + "(select position from unit where id = ?) order by position desc limit 1")
+        Optional<Integer> previous = jdbc.sql("select u.id from unit u where " + content.enabledUnitSql()
+                        + " and u.position < (select position from unit where id = ?) order by u.position desc limit 1")
                 .param(unitId).query(Integer.class).optional();
         if (previous.isEmpty()) {
             return true;
@@ -71,11 +75,14 @@ public class ProgressService {
 
     /** Throws 403 when the unit is locked. */
     public void requireUnlocked(int unitId) {
+        if (!content.isEnabled(unitId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unit " + unitId + " is switched off.");
+        }
         if (!isUnlocked(unitId)) {
             int position = jdbc.sql("select position from unit where id = ?").param(unitId).query(Integer.class)
                     .single();
-            int previous = jdbc.sql("select id from unit where position < ? order by position desc limit 1")
-                    .param(position).query(Integer.class).single();
+            int previous = jdbc.sql("select u.id from unit u where " + content.enabledUnitSql()
+                    + " and u.position < ? order by u.position desc limit 1").param(position).query(Integer.class).single();
             String how = dialogueOf(previous).isPresent()
                     ? "pass the conversation test of unit " + (position - 1)
                     : "finish unit " + (position - 1);
@@ -105,8 +112,9 @@ public class ProgressService {
     }
 
     public Optional<Integer> nextUnit(int unitId) {
-        return jdbc.sql("select id from unit where position > (select position from unit where id = ?) "
-                + "order by position limit 1").param(unitId).query(Integer.class).optional();
+        return jdbc.sql("select u.id from unit u where " + content.enabledUnitSql()
+                + " and u.position > (select position from unit where id = ?) order by u.position limit 1")
+                .param(unitId).query(Integer.class).optional();
     }
 
     public boolean isComplete(int unitId) {
@@ -147,9 +155,23 @@ public class ProgressService {
         };
     }
 
+    /** A learner on a unit that is now switched off (the tone unit) moves to the first unit that is on. */
+    @Transactional
+    public void skipSwitchedOffUnit() {
+        Progress p = get();
+        if (content.isEnabled(p.currentUnitId())) {
+            return;
+        }
+        Optional<Integer> next = nextUnit(p.currentUnitId());
+        if (next.isPresent()) {
+            moveTo(next.get());
+        }
+    }
+
     /** Moves the path forward as far as the introduced cards allow. Returns what happened, for the UI. */
     @Transactional
     public List<String> update() {
+        skipSwitchedOffUnit();
         List<String> events = new java.util.ArrayList<>();
         for (int guard = 0; guard < 10; guard++) {
             Progress p = get();

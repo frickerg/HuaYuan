@@ -24,7 +24,11 @@ public class ContentService {
     private final JsonMapper json;
     private final Dictionary dictionary;
 
-    public ContentService(JdbcClient jdbc, JsonMapper json, Dictionary dictionary) {
+    private final io.mugen.huayuan.common.HuaYuanProperties props;
+
+    public ContentService(JdbcClient jdbc, JsonMapper json, Dictionary dictionary,
+                          io.mugen.huayuan.common.HuaYuanProperties props) {
+        this.props = props;
         this.jdbc = jdbc;
         this.json = json;
         this.dictionary = dictionary;
@@ -38,10 +42,21 @@ public class ContentService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No unit " + unitId));
     }
 
+    /** Units switched off by configuration: the tone unit when huayuan.tone-unit is false. */
+    public boolean isEnabled(int unitId) {
+        return props.toneUnit() || jdbc.sql("select count(*) from tone_item where unit_id = ?").param(unitId)
+                .query(Integer.class).single() == 0;
+    }
+
+    /** SQL condition on unit u: true for units that are switched on. */
+    public String enabledUnitSql() {
+        return props.toneUnit() ? "1 = 1" : "not exists (select 1 from tone_item ti where ti.unit_id = u.id)";
+    }
+
     public List<UnitIntro> units() {
-        return jdbc.sql("""
-                select id, position, title, intro_what as what, intro_culture as culture,
-                       intro_pronunciation as pronunciation from unit order by position""")
+        return jdbc.sql("select u.id, u.position, u.title, u.intro_what as what, u.intro_culture as culture, "
+                        + "u.intro_pronunciation as pronunciation from unit u where " + enabledUnitSql()
+                        + " order by u.position")
                 .query(UnitIntro.class).list();
     }
 

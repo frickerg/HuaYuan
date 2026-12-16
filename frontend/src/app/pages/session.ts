@@ -250,18 +250,20 @@ const PROMPTS: Record<string, string> = {
     .tone-pick { display: flex; justify-content: center; gap: 28px; flex-wrap: wrap; }
     .syl { text-align: center; }
     .tone-buttons { display: flex; gap: 6px; margin-top: 6px; }
-    .tone-btn { width: 54px; height: 62px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper); cursor: pointer;
+    .tone-btn { width: 54px; height: 62px; border-radius: 12px; border: 2px solid var(--btn-bg); background: var(--btn-bg); color: var(--btn-text); cursor: pointer;
                 display: flex; flex-direction: column; align-items: center; justify-content: center; font: inherit; }
     .tone-btn span { font-size: 1.6rem; font-weight: 700; line-height: 1; }
-    .tone-btn small { font-size: .65rem; color: var(--ink-3); }
-    .tone-btn.picked { border-color: var(--ink); background: var(--paper-2); }
-    .tone-btn.right { border-color: var(--jade); background: var(--jade-soft); }
-    .tone-btn.wrong { border-color: var(--red); background: var(--red-soft); }
+    .tone-btn small { font-size: .65rem; color: var(--btn-muted); }
+    .tone-btn:hover { background: var(--btn-hover); }
+    .tone-btn.picked { border-color: var(--blue); background: var(--btn-picked); }
+    .tone-btn.right { border-color: var(--jade); background: var(--jade); color: var(--on-accent); }
+    .tone-btn.wrong { border-color: var(--red); background: var(--red); color: var(--on-accent); }
     .choices { display: flex; justify-content: center; gap: 12px; }
-    .cloze { font-size: 1.5rem; padding: 12px 22px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper); cursor: pointer; }
+    .cloze { font-size: 1.5rem; padding: 12px 22px; border-radius: 12px; border: 2px solid var(--btn-bg); background: var(--btn-bg); color: var(--btn-text); cursor: pointer; }
     .cloze .kbd { font-family: var(--sans); vertical-align: middle; }
-    .cloze.right { border-color: var(--jade); background: var(--jade-soft); }
-    .cloze.wrong { border-color: var(--red); background: var(--red-soft); }
+    .cloze:hover { background: var(--btn-hover); }
+    .cloze.right { border-color: var(--jade); background: var(--jade); color: var(--on-accent); }
+    .cloze.wrong { border-color: var(--red); background: var(--red); color: var(--on-accent); }
     .chat { display: flex; flex-direction: column; gap: 12px; }
     .bubble { align-self: flex-start; background: var(--paper); border: 1px solid var(--line); border-radius: 16px 16px 16px 4px;
               padding: 10px 14px; display: flex; gap: 10px; align-items: center; font-size: 1.4rem; }
@@ -279,11 +281,13 @@ const PROMPTS: Record<string, string> = {
     .pattern { display: inline-block; justify-self: start; background: var(--ink); color: var(--paper); padding: 4px 10px; border-radius: 7px; font-size: .88rem; }
     .actions { margin-top: 26px; display: flex; justify-content: center; }
     .grades { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; width: 100%; }
-    .g { font: inherit; font-weight: 600; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper);
+    .g { font: inherit; font-weight: 600; padding: 12px; border-radius: 12px; border: 2px solid var(--btn-bg); background: var(--btn-bg); color: var(--btn-text);
          cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-    .g small { font-weight: 400; color: var(--ink-3); font-size: .72rem; }
-    .g.again { color: var(--red); } .g.hard { color: var(--gold); } .g.good { color: var(--jade); border-color: var(--jade); } .g.easy { color: var(--blue); }
-    .g:hover { background: var(--paper-2); }
+    .g small { font-weight: 400; color: var(--btn-muted); font-size: .72rem; }
+    /* dark text on every grade; the grade's colour is a stripe along the top */
+    .g.again { border-top: 6px solid var(--grade-again); } .g.hard { border-top: 6px solid var(--grade-hard); }
+    .g.good { border-top: 6px solid var(--grade-good); } .g.easy { border-top: 6px solid var(--grade-easy); }
+    .g:hover { background: var(--btn-hover); }
     .toast { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--paper);
              padding: 10px 18px; border-radius: 999px; z-index: 30; font-weight: 600; animation: rise .2s; }
     .done { padding: 48px 32px; }

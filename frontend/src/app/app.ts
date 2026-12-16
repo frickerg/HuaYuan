@@ -1,7 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Speech } from './core/speech';
-import { Theme } from './core/theme';
 import { Notifier } from './core/notifier';
 
 @Component({
@@ -16,10 +15,6 @@ import { Notifier } from './core/notifier';
         <a routerLink="/library" routerLinkActive="active">Library</a>
         <a routerLink="/grammar" routerLinkActive="active">Grammar</a>
       </nav>
-      <button type="button" class="theme" (click)="theme.cycle()" [title]="'Theme: ' + theme.choice() + ' (click to change)'"
-              [attr.aria-label]="'Theme: ' + theme.choice()">
-        @switch (theme.choice()) { @case ('light') { ☀️ } @case ('dark') { 🌙 } @default { 🌗 } }
-      </button>
       <a routerLink="/session" class="btn primary">Study</a>
     </header>
     @if (notifier.message(); as m) {
@@ -46,8 +41,6 @@ import { Notifier } from './core/notifier';
     nav a { color: var(--ink-2); padding: 7px 14px; border-radius: 999px; font-weight: 500; text-decoration: none; }
     nav a:hover { background: var(--paper-2); }
     nav a.active { background: var(--ink); color: var(--paper); }
-    .theme { border: 1px solid var(--line); background: var(--card); border-radius: 999px; width: 38px; height: 38px; cursor: pointer; font-size: 16px; }
-    .theme:hover { background: var(--paper-2); }
     .notice { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 50; background: var(--red); color: var(--on-accent);
               padding: 12px 20px; border-radius: 12px; box-shadow: var(--shadow); cursor: pointer; font-weight: 500; max-width: 90vw; }
     .close { opacity: .7; margin-left: 10px; }
@@ -56,6 +49,5 @@ import { Notifier } from './core/notifier';
 })
 export class App {
   protected readonly speech = inject(Speech);
-  protected readonly theme = inject(Theme);
   protected readonly notifier = inject(Notifier);
 }

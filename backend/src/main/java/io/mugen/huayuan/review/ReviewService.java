@@ -71,7 +71,7 @@ public class ReviewService {
         Progress p = progress.get();
         long now = time.now();
         long today = time.startOfToday();
-        List<CardRow> all = cards.queue("MAIN");
+        List<CardRow> all = cards.queue("MAIN").stream().filter(c -> content.isEnabled(c.unitId())).toList();
         Counts counts = counts(all, p, now, today);
 
         if (!p.introSeen() && !p.currentStep().equals("DONE") && !p.currentStep().equals("QUIZ")) {

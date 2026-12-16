@@ -19,7 +19,7 @@ import io.mugen.huayuan.unit.UnitController;
 import io.mugen.huayuan.progress.ProgressService;
 import io.mugen.huayuan.progress.ProgressService.UnitState;
 
-@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:path", "huayuan.demo-tools=true"})
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:path", "huayuan.demo-tools=true", "huayuan.tone-unit=true"})
 class LearningPathTest {
 
     @Autowired

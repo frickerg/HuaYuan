@@ -246,6 +246,7 @@ Build on this code; don't recreate it.
      - a test checks that a locked unit's page, conversation, test and practice cards all return `403`.
 
 8. **Unit 0: sounds and tones**
+    - **Switch:** `huayuan.tone-unit` (default `false`). Text-to-speech can't say isolated syllables and tone pairs clearly enough, so the unit stays off until native recordings exist. Off: the path starts at unit 1, which is open; a learner on unit 0 moves to unit 1 at startup; tone cards are never served and left out of the counts; `/api/units/0` returns `404`.
    - **Content** (`backend/src/main/resources/data/tones.json`):
      - the four tones and the neutral tone, with a single-syllable series such as 妈/麻/马/骂/吗;
      - the 20 tone pairs (first syllable tone 1–4 × second syllable tone 1–4 and neutral), each illustrated with a real HSK 1 word;

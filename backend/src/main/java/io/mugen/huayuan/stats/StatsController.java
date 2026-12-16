@@ -58,7 +58,7 @@ public class StatsController {
         LocalDate today = time.today();
         long endOfToday = time.startOf(today.plusDays(1));
         int[] step = progress.stepProgress(p.currentUnitId(), p.currentStep());
-        Due due = new Due(dueBefore(endOfToday, "TONE_LISTEN"),
+        Due due = new Due(props.toneUnit() ? dueBefore(endOfToday, "TONE_LISTEN") : 0,
                 dueBefore(endOfToday, "HANZI_TO_MEANING", "AUDIO_TO_HANZI", "MEANING_TO_HANZI"),
                 dueBefore(endOfToday, "GRAMMAR_MEANING", "GRAMMAR_CLOZE", "GRAMMAR_PRODUCE"));
 
@@ -68,8 +68,9 @@ public class StatsController {
             long to = time.startOf(today.plusDays(i + 1));
             int n = jdbc.sql("""
                     select count(*) from review_state s join card c on c.id = s.card_id
-                    where c.queue = 'MAIN' and s.introduced_at is not null and s.due_at >= ? and s.due_at < ?""")
-                    .params(from, to).query(Integer.class).single();
+                    where c.queue = 'MAIN' and s.introduced_at is not null and s.due_at >= ? and s.due_at < ?
+                    and c.type <> ?""")
+                    .params(from, to, hiddenType()).query(Integer.class).single();
             forecast.add(new DayForecast(today.plusDays(i).toString(), n));
         }
 
@@ -107,5 +108,10 @@ public class StatsController {
                         + "where c.queue = 'MAIN' and s.introduced_at is not null and s.due_at < ? and c.type in ('"
                         + String.join("','", types) + "')")
                 .param(end).query(Integer.class).single();
+    }
+
+    /** Tone cards are left out of the forecast while the tone unit is switched off. */
+    private String hiddenType() {
+        return props.toneUnit() ? "" : "TONE_LISTEN";
     }
 }

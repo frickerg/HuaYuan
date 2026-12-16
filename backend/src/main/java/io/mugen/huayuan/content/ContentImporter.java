@@ -23,6 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
  * cards that are already in the database are kept as they are, so new units can be added without losing progress.
  */
 @Component
+@org.springframework.core.annotation.Order(1)
 public class ContentImporter implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(ContentImporter.class);

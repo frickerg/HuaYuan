@@ -1,48 +1,7 @@
 :root {
-  color-scheme: light;
-  --on-accent: #fff;
-  --paper: #faf6ef;
-  --paper-2: #f3ecdf;
-  --card: #fffdf9;
-  --ink: #221d17;
-  --ink-2: #5b5248;
-  --ink-3: #8c8277;
-  --line: #e6dccb;
-  --red: #c23b2a;
-  --red-soft: #f7e1dc;
-  --jade: #2f7d6d;
-  --jade-soft: #dcefe9;
-  --gold: #b9862b;
-  --gold-soft: #f6ead0;
-  --blue: #3b6aa8;
-  --tone1: #c23b2a;
-  --tone2: #b9862b;
-  --tone3: #2f7d6d;
-  --tone4: #3b6aa8;
-  --tone5: #8c8277;
-  --radius: 14px;
-  --shadow: 0 1px 2px rgba(34, 29, 23, .05), 0 6px 24px rgba(34, 29, 23, .06);
-  --red-strong: #a93222;
-  --jade-line: #c4e2d9;
-  --btn-bg: var(--card);
-  --btn-line: var(--line);
-  --btn-hover: var(--paper-2);
-  --bubble-a: var(--card);
-  --bubble-a-line: var(--line);
-  --bubble-b: var(--jade-soft);
-  --bubble-b-line: var(--jade-line);
-  --bubble-active: var(--red);
-  --bubble-glow: var(--red-soft);
-  --sans: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
-  --zh: 'Noto Sans SC', 'PingFang SC', sans-serif;
-  --zh-serif: 'Noto Serif SC', 'Songti SC', serif;
-}
-
-/* Dark theme: same names, night colours. The theme service sets data-theme on <html>. */
-:root[data-theme='dark'] {
+  /* Night mode, always: navy surfaces, off-white text (never pure white), pastel accents.
+     Buttons are light with dark text (14:1); coloured buttons use dark text too (8:1 or more). */
   color-scheme: dark;
-  /* Night blue: navy surfaces, off-white text (never pure white), pastel accents.
-     Accent buttons use dark text on a light colour: 8:1 contrast or more. */
   --paper: #0e1626;
   --paper-2: #1d2a47;
   --card: #16213a;
@@ -65,9 +24,6 @@
   --tone3: #5fd3b6;
   --tone4: #8fb4ff;
   --tone5: #8494b3;
-  --btn-bg: #1d2a47;
-  --btn-line: #3a4d78;
-  --btn-hover: #263659;
   --bubble-a: #1b2741;
   --bubble-a-line: #2c3c60;
   --bubble-b: #1a3340;
@@ -75,6 +31,21 @@
   --bubble-active: #8fb4ff;
   --bubble-glow: rgba(143, 180, 255, .16);
   --shadow: 0 1px 2px rgba(3, 8, 20, .4), 0 8px 28px rgba(3, 8, 20, .35);
+  --btn-bg: #dde6f5;
+  --btn-text: #0e1626;
+  --btn-line: #dde6f5;
+  --btn-hover: #f1f5fc;
+  --btn-muted: #46536d;
+  --btn-picked: #b8cbf0;
+  --btn-ghost: #aebbd4;
+  --grade-again: #e0533f;
+  --grade-hard: #e0a530;
+  --grade-good: #2aa587;
+  --grade-easy: #4a7fe0;
+  --radius: 14px;
+  --sans: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
+  --zh: 'Noto Sans SC', 'PingFang SC', sans-serif;
+  --zh-serif: 'Noto Serif SC', 'Songti SC', serif;
 }
 
 * { box-sizing: border-box; }
@@ -116,7 +87,7 @@ p { margin: 0 0 .8em; }
 
 .btn {
   font: inherit; font-weight: 600; font-size: .95rem;
-  border: 1px solid var(--btn-line); background: var(--btn-bg); color: var(--ink);
+  border: 1px solid var(--btn-line); background: var(--btn-bg); color: var(--btn-text);
   padding: 10px 18px; border-radius: 999px; cursor: pointer;
   display: inline-flex; align-items: center; gap: 8px; text-decoration: none;
   transition: transform .08s, background .15s, border-color .15s;
@@ -128,12 +99,13 @@ p { margin: 0 0 .8em; }
 .btn.jade { background: var(--jade); border-color: var(--jade); color: var(--on-accent); }
 .btn.primary, .btn.jade { font-weight: 600; }
 .btn:focus-visible, .play:focus-visible { outline: 3px solid var(--bubble-active); outline-offset: 2px; }
-.btn.ghost { background: transparent; border-color: transparent; color: var(--ink-2); }
+.btn.ghost { background: var(--btn-ghost); border-color: var(--btn-ghost); color: var(--btn-text); }
+.btn.ghost:hover { background: var(--btn-bg); }
 .btn.big { padding: 14px 26px; font-size: 1.05rem; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .kbd {
   display: inline-block; min-width: 1.5em; padding: 0 .35em; border-radius: 5px;
-  border: 1px solid currentColor; opacity: .55; font-size: .72em; text-align: center; line-height: 1.4;
+  border: 1px solid currentColor; opacity: .75; font-size: .72em; text-align: center; line-height: 1.4;
 }
 
 .chip {
@@ -148,12 +120,17 @@ p { margin: 0 0 .8em; }
 .progress > span { display: block; height: 100%; background: var(--jade); border-radius: 999px; transition: width .3s; }
 
 .play {
-  border: none; background: var(--paper-2); color: var(--ink); border-radius: 999px;
+  border: none; background: var(--btn-bg); color: var(--btn-text); border-radius: 999px;
   width: 34px; height: 34px; display: inline-grid; place-items: center; cursor: pointer; flex: none;
   font-size: 13px;
 }
-.play:hover { background: var(--gold-soft); }
+.play:hover { background: var(--btn-hover); }
 .play.playing { background: var(--red); color: var(--on-accent); }
+
+/* Light controls: all text dark. Tone colours switch to deep shades that read on a light background (5:1+). */
+.btn, .play, .choice, .tone-btn, .cloze, .g {
+  --tone1: #b3261e; --tone2: #8a5300; --tone3: #0b6b55; --tone4: #2450a6; --tone5: #46536d;
+}
 
 .tone-1 { color: var(--tone1); } .tone-2 { color: var(--tone2); } .tone-3 { color: var(--tone3); }
 .tone-4 { color: var(--tone4); } .tone-5 { color: var(--tone5); }
