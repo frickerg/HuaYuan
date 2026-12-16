@@ -48,9 +48,10 @@ Instructions for an AI agent. Work through the tasks in order and do one task pe
   2. **Vocabulary:** learn the unit's new words while older words and grammar come back as reviews.
   3. **Grammar:** learn the unit's grammar points, with example sentences built only from words already learned. For example: 我想做饭 "I want to cook", 我喜欢做饭 "I like to cook", 我会做饭 "I can cook".
   4. **Conversation:** a longer dialogue that uses the unit's words and grammar, with an optional comprehension quiz and optional practice cards.
-  - **A unit is complete when its grammar step is done.** The next unit opens at that moment, and the unit's conversation becomes available. The conversation never blocks progress.
+  - **A unit is complete when its grammar step is done.** The study sessions then move on to the next unit. The conversation never blocks progress.
   - Words and grammar keep coming back through spaced repetition. Conversation cards never enter the main review queue.
-  - **Library:** once a unit is complete, its introduction, words, grammar points, conversation and quiz stay available at any time, as often as wanted.
+  - **No locks:** every unit can be opened at any time: its introduction, words, grammar points, conversation, quiz and practice cards. **Browsing ahead never influences progress.** Progress moves only through the main review queue: opening a unit, listening, taking a quiz or practising never introduces a main card, never marks a grammar point as introduced and never changes the current unit or step.
+  - **Library:** completed units are also listed in the library.
 - **Scheduler:** SM-2, behind a `Scheduler` interface. FSRS replaces it later (task 13).
 - **Card types:**
   - for tones (unit 0): `TONE_LISTEN`;
@@ -224,21 +225,23 @@ Build on this code; don't recreate it.
      - **When a unit opens:** show its introduction once before its first new card. It can be skipped.
      - **Vocabulary step:** new cards come only from the current unit's words, within the daily limit. The step ends when every recognition card of the unit has been introduced.
      - **Grammar step:** new cards come only from the current unit's grammar cards. The step ends when every grammar card of the unit has been introduced.
-     - **Then the unit is complete:** record `completed_at`, open the next unit, and make this unit's conversation available.
+     - **Then the unit is complete:** record `completed_at`, and the study sessions move on to the next unit.
      - "Introduced" means shown at least once, not mastered. Mastery comes from the reviews.
    - **Reviews:** `GET /api/reviews/due` keeps returning due cards from every earlier unit, before any new card.
    - **API:**
-     - `GET /api/path` returns every unit with its state (`LOCKED`, `CURRENT` or `COMPLETE`), the current step and its progress (introduced / total);
-     - `GET /api/units/{id}` returns the introduction, the words, the grammar points and the dialogue id. It works for `CURRENT` and `COMPLETE` units and returns 403 for a `LOCKED` unit.
+     - `GET /api/path` returns every unit with its state (`UPCOMING`, `CURRENT` or `COMPLETE`), the current step and its progress (introduced / total);
+     - `GET /api/units/{id}` returns the introduction, the words, the grammar points and the dialogue id. It works for every unit, whatever its state, and changes nothing.
    - **Frontend:**
      - a `/path` page shows the units as a vertical path, with the current one highlighted;
-     - a `/units/:id` page shows the introduction, the unit's words and grammar points, and a link to its conversation once the unit is complete;
-     - a **library** (`/library`) lists every complete unit. From there, its introduction, words, grammar, conversation and quiz can be opened at any time, in any order, as often as wanted.
+     - the `/path` page links every unit, including upcoming ones;
+     - a `/units/:id` page shows the introduction, the unit's words and grammar points, and a link to its conversation;
+     - a **library** (`/library`) lists every complete unit, with its last listen and quiz score.
    - *Done when:*
      - a test introduces every recognition card of unit 1 and checks that the step moves to `GRAMMAR`;
      - a test introduces every grammar card and checks that unit 2 opens with no conversation activity required;
      - due reviews from earlier units come before new cards;
-     - a complete unit appears in the library and stays there; a locked unit's page is refused.
+     - a complete unit appears in the library and stays there;
+     - a test opens an upcoming unit, its conversation and quiz, and grades a practice card, then checks that progress, the main queue and the grammar points are unchanged.
 
 8. **Unit 0: sounds and tones**
    - **Content** (`backend/src/main/resources/data/tones.json`):
@@ -314,11 +317,11 @@ Build on this code; don't recreate it.
     - **Frontend:**
       - the conversation page (`/units/:id/conversation`): a player that plays the lines one by one, with audio, and toggles for pinyin and translation; tapping a word shows its meaning;
       - a **comprehension quiz** after the dialogue: answered immediately, with the score stored but never used to block anything;
-      - **always available once the unit is complete:** reachable from the unit page and the library, any number of times, with no limit and no lock; the quiz can be retaken.
+      - **always available:** reachable from the path, the unit page and the library, for every unit, any number of times, with no lock; the quiz can be retaken. Listening and quiz scores are recorded but never affect progress.
     - *Done when:*
       - every unit from 1 on has a dialogue that passes the vocabulary test and uses all of the unit's grammar points;
       - every line has audio, and the quiz works;
-      - a test checks that the conversation of a `LOCKED` unit is refused, and that a complete unit's conversation can be opened any number of times.
+      - a test checks that an upcoming unit's conversation can be opened, and that doing so changes no progress.
 
 11. **Conversation practice (optional)**
     - Dialogue lines become flashcards for extra practice. They live in the **`PRACTICE` queue**: they never count toward the main review queue, the daily numbers or unit progress.
@@ -334,7 +337,7 @@ Build on this code; don't recreate it.
       - Learners grade themselves with the same four grades.
     - **Schema:** a migration adds `dialogue_line_id` to `card` and extends the `CHECK` constraint.
     - **Creating cards:** the dialogue importer creates the three card types for every line, in the `PRACTICE` queue, without duplicates.
-    - **Availability:** a dialogue's cards become available when its unit is complete.
+    - **Availability:** a dialogue's practice cards are available at any time, for every unit.
     - **API:** `GET /api/practice/due?dialogueId=` serves the practice queue; `GET /api/reviews/due` never returns these cards.
     - **Frontend:**
       - a "Practise this conversation" button on the conversation page and in the library starts a session;

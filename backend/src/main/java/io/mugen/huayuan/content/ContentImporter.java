@@ -1,0 +1,168 @@
+package io.mugen.huayuan.content;
+
+import java.io.InputStream;
+import java.util.List;
+import java.util.stream.Collectors;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import io.mugen.huayuan.content.ContentJson.*;
+import io.mugen.huayuan.review.CardType;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Loads content/units.json into the database on first start, and creates every card. */
+@Component
+public class ContentImporter implements ApplicationRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(ContentImporter.class);
+
+    private final JdbcClient jdbc;
+    private final JsonMapper json;
+
+    public ContentImporter(JdbcClient jdbc, JsonMapper json) {
+        this.jdbc = jdbc;
+        this.json = json;
+    }
+
+    @Override
+    @Transactional
+    public void run(ApplicationArguments args) throws Exception {
+        if (jdbc.sql("select count(*) from unit").query(Integer.class).single() > 0) {
+            return;
+        }
+        ContentJson content;
+        try (InputStream in = new ClassPathResource("content/units.json").getInputStream()) {
+            content = json.readValue(in, ContentJson.class);
+        }
+        for (NameJson n : content.names()) {
+            jdbc.sql("insert into name_entry (hanzi, pinyin, note) values (?, ?, ?)")
+                    .params(n.hanzi(), n.pinyin(), n.note()).update();
+        }
+        int rank = 1;
+        for (UnitJson u : content.units()) {
+            int unitId = u.position();
+            jdbc.sql("""
+                    insert into unit (id, position, title, intro_what, intro_culture, intro_pronunciation)
+                    values (?, ?, ?, ?, ?, ?)""")
+                    .params(unitId, u.position(), u.title(), u.intro().what(), u.intro().culture(),
+                            u.intro().pronunciation())
+                    .update();
+            int pos = 0;
+            for (ToneJson t : nullSafe(u.toneItems())) {
+                jdbc.sql("""
+                        insert into tone_item (id, unit_id, position, grp, hanzi, pinyin, spoken_tones,
+                                               written_tones, meaning, note)
+                        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")
+                        .params(t.id(), unitId, pos++, t.group(), t.hanzi(), t.pinyin(), tones(t.spokenTones()),
+                                t.writtenTones() == null ? null : tones(t.writtenTones()), t.meaning(), t.note())
+                        .update();
+                card(CardType.TONE_LISTEN, "MAIN", unitId, "tone:" + t.id(), "tone:" + t.id(),
+                        "tone_item_id", t.id());
+            }
+            for (WordJson w : nullSafe(u.words())) {
+                int wordId = insert("""
+                        insert into word (unit_id, hanzi, pinyin, pinyin_numbered, meaning, part_of_speech,
+                                          note, frequency_rank)
+                        values (?, ?, ?, ?, ?, ?, ?, ?)""",
+                        unitId, w.hanzi(), w.pinyin(), w.pinyinNumbered(), w.meaning(), w.partOfSpeech(), w.note(),
+                        rank++);
+                for (CardType type : List.of(CardType.HANZI_TO_MEANING, CardType.AUDIO_TO_HANZI,
+                        CardType.MEANING_TO_HANZI)) {
+                    card(type, "MAIN", unitId, "word:" + wordId, "word:" + wordId, "word_id", wordId);
+                }
+            }
+            pos = 0;
+            for (GrammarJson g : nullSafe(u.grammar())) {
+                jdbc.sql("""
+                        insert into grammar_point (id, unit_id, position, title, pattern, explanation, contrast_group)
+                        values (?, ?, ?, ?, ?, ?, ?)""")
+                        .params(g.id(), unitId, pos++, g.title(), g.pattern(), g.explanation(), g.contrastGroup())
+                        .update();
+                int expos = 0;
+                for (ExampleJson e : g.examples()) {
+                    int exampleId = insert("""
+                            insert into grammar_example (grammar_point_id, position, hanzi, pinyin, translation, note,
+                                                         cloze_answer, cloze_choices)
+                            values (?, ?, ?, ?, ?, ?, ?, ?)""",
+                            g.id(), expos++, e.hanzi(), e.pinyin(), e.translation(), e.note(), e.cloze().answer(),
+                            json.writeValueAsString(e.cloze().choices()));
+                    for (CardType type : List.of(CardType.GRAMMAR_MEANING, CardType.GRAMMAR_CLOZE,
+                            CardType.GRAMMAR_PRODUCE)) {
+                        card(type, "MAIN", unitId, "gp:" + g.id(), "ex:" + exampleId, "grammar_example_id",
+                                exampleId);
+                    }
+                }
+            }
+            DialogueJson d = u.dialogue();
+            if (d != null) {
+                int dialogueId = insert("""
+                        insert into dialogue (unit_id, title, topic, setting, speaker_a, speaker_b)
+                        values (?, ?, ?, ?, ?, ?)""",
+                        unitId, d.title(), d.topic(), d.setting(), d.speakers().get("A"), d.speakers().get("B"));
+                for (LineJson l : d.lines()) {
+                    int lineId = insert("""
+                            insert into dialogue_line (dialogue_id, position, speaker, hanzi, pinyin, translation)
+                            values (?, ?, ?, ?, ?, ?)""",
+                            dialogueId, l.position(), l.speaker(), l.hanzi(), l.pinyin(), l.translation());
+                    String key = "line:" + lineId;
+                    card(CardType.LINE_LISTEN, "PRACTICE", unitId, key, key, "dialogue_line_id", lineId);
+                    if (l.position() > 1) {
+                        card(CardType.LINE_RESPOND, "PRACTICE", unitId, key, key, "dialogue_line_id", lineId);
+                    }
+                    card(CardType.LINE_PRODUCE, "PRACTICE", unitId, key, key, "dialogue_line_id", lineId);
+                }
+                int qpos = 0;
+                for (QuestionJson q : d.questions()) {
+                    jdbc.sql("""
+                            insert into dialogue_question (dialogue_id, position, question, choices, answer_index)
+                            values (?, ?, ?, ?, ?)""")
+                            .params(dialogueId, qpos++, q.question(), json.writeValueAsString(q.choices()),
+                                    q.answerIndex())
+                            .update();
+                }
+            }
+        }
+        int first = content.units().getFirst().position();
+        jdbc.sql("""
+                insert into learning_progress (id, current_unit_id, current_step, intro_seen, day_offset)
+                values (1, ?, ?, false, 0)""")
+                .params(first, firstStep(first)).update();
+        log.info("Imported {} units", content.units().size());
+    }
+
+    /** The first step of a unit: TONES when it has tone items, otherwise VOCABULARY. */
+    public String firstStep(int unitId) {
+        int tones = jdbc.sql("select count(*) from tone_item where unit_id = ?").param(unitId)
+                .query(Integer.class).single();
+        return tones > 0 ? "TONES" : "VOCABULARY";
+    }
+
+    private void card(CardType type, String queue, int unitId, String itemKey, String sourceKey, String column,
+                      Object sourceId) {
+        int cardId = insert("insert into card (type, queue, unit_id, item_key, source_key, " + column
+                + ") values (?, ?, ?, ?, ?, ?)", type.name(), queue, unitId, itemKey, sourceKey, sourceId);
+        jdbc.sql("insert into review_state (card_id) values (?)").param(cardId).update();
+    }
+
+    private int insert(String sql, Object... params) {
+        GeneratedKeyHolder keys = new GeneratedKeyHolder();
+        jdbc.sql(sql).params(params).update(keys, "id");
+        return keys.getKey().intValue();
+    }
+
+    private static String tones(List<Integer> tones) {
+        return tones.stream().map(String::valueOf).collect(Collectors.joining(","));
+    }
+
+    private static <T> List<T> nullSafe(List<T> list) {
+        return list == null ? List.of() : list;
+    }
+}

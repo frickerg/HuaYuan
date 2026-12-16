@@ -1,0 +1,183 @@
+{
+  "names": [
+    { "hanzi": "王明", "pinyin": "Wáng Míng", "note": "a learner's Chinese name: surname 王, given name 明 'bright'" },
+    { "hanzi": "李月", "pinyin": "Lǐ Yuè", "note": "surname 李, given name 月 'moon'" },
+    { "hanzi": "李", "pinyin": "Lǐ", "note": "surname" }
+  ],
+  "units": [
+    {
+      "position": 0,
+      "title": "Sounds and tones",
+      "intro": {
+        "what": "Before your first word, we tune your ears. Mandarin uses tones: the pitch of a syllable changes its meaning, so {zh:妈} mā 'mum' and {zh:马} mǎ 'horse' are as different as 'cat' and 'cut'. In this unit you'll learn the four tones and the neutral tone, the 20 tone pairs that most two-syllable words follow, and the tone changes that happen in real speech. You'll also meet pinyin, the Latin spelling that shows how a word sounds. Think of it as a pronunciation guide, not a replacement for characters. After this unit you'll hear tones instead of 'Chinese-sounding noise', and every later unit gets easier.",
+        "culture": "Do tones really matter if context helps? Up to a point, context saves you, but tones carry meaning the way vowels do in English: mix them up and you ask for 'a bowl of sheep' instead of 'a bowl of soup'. Chinese culture plays with sounds constantly. {zh:四} sì 'four' sounds close to {zh:死} sǐ 'to die', so some buildings skip the fourth floor. {zh:八} bā 'eight' echoes {zh:发} fā 'to prosper', which is why the Beijing Olympics opened on 8 August 2008 at 8:08 pm, and why phone numbers and licence plates full of 8s sell for a premium. In China, tones are literally worth money.",
+        "pronunciation": "Use your hand: draw the tone in the air as you say it. First tone: high and flat, like singing a note. Second tone: rising, like a surprised 'huh?'. Third tone: low and dipping, like a doubtful 'well…'; in normal speech it usually stays low. Fourth tone: falling sharply, like a firm 'No!'. The neutral tone is short and light, with no effort at all."
+      },
+      "toneItems": [
+        { "id": "t-ma1", "group": "single tones", "hanzi": "妈", "pinyin": "mā", "spokenTones": [1], "meaning": "mum", "hskWord": false },
+        { "id": "t-ma2", "group": "single tones", "hanzi": "麻", "pinyin": "má", "spokenTones": [2], "meaning": "hemp; numb", "hskWord": false },
+        { "id": "t-ma3", "group": "single tones", "hanzi": "马", "pinyin": "mǎ", "spokenTones": [3], "meaning": "horse", "hskWord": false },
+        { "id": "t-ma4", "group": "single tones", "hanzi": "骂", "pinyin": "mà", "spokenTones": [4], "meaning": "to scold", "hskWord": false },
+        { "id": "t-ma5", "group": "single tones", "hanzi": "吗", "pinyin": "ma", "spokenTones": [5], "meaning": "question particle", "hskWord": true },
+        { "id": "t-11", "group": "tone pairs", "hanzi": "今天", "pinyin": "jīntiān", "spokenTones": [1, 1], "meaning": "today", "hskWord": true },
+        { "id": "t-12", "group": "tone pairs", "hanzi": "中国", "pinyin": "Zhōngguó", "spokenTones": [1, 2], "meaning": "China", "hskWord": true },
+        { "id": "t-13", "group": "tone pairs", "hanzi": "喝水", "pinyin": "hē shuǐ", "spokenTones": [1, 3], "meaning": "to drink water", "hskWord": true },
+        { "id": "t-14", "group": "tone pairs", "hanzi": "商店", "pinyin": "shāngdiàn", "spokenTones": [1, 4], "meaning": "shop", "hskWord": true },
+        { "id": "t-15", "group": "tone pairs", "hanzi": "先生", "pinyin": "xiānsheng", "spokenTones": [1, 5], "meaning": "Mr; husband", "hskWord": true },
+        { "id": "t-21", "group": "tone pairs", "hanzi": "明天", "pinyin": "míngtiān", "spokenTones": [2, 1], "meaning": "tomorrow", "hskWord": true },
+        { "id": "t-22", "group": "tone pairs", "hanzi": "同学", "pinyin": "tóngxué", "spokenTones": [2, 2], "meaning": "classmate", "hskWord": true },
+        { "id": "t-23", "group": "tone pairs", "hanzi": "没有", "pinyin": "méiyǒu", "spokenTones": [2, 3], "meaning": "not have", "hskWord": true },
+        { "id": "t-24", "group": "tone pairs", "hanzi": "学校", "pinyin": "xuéxiào", "spokenTones": [2, 4], "meaning": "school", "hskWord": true },
+        { "id": "t-25", "group": "tone pairs", "hanzi": "学生", "pinyin": "xuésheng", "spokenTones": [2, 5], "meaning": "student", "hskWord": true },
+        { "id": "t-31", "group": "tone pairs", "hanzi": "老师", "pinyin": "lǎoshī", "spokenTones": [3, 1], "meaning": "teacher", "hskWord": true },
+        { "id": "t-32", "group": "tone pairs", "hanzi": "女儿", "pinyin": "nǚ'ér", "spokenTones": [3, 2], "meaning": "daughter", "hskWord": true },
+        { "id": "t-33", "group": "tone pairs", "hanzi": "水果", "pinyin": "shuǐguǒ", "spokenTones": [2, 3], "writtenTones": [3, 3], "meaning": "fruit", "hskWord": true, "note": "Third tone + third tone: the first one rises to a second tone." },
+        { "id": "t-34", "group": "tone pairs", "hanzi": "米饭", "pinyin": "mǐfàn", "spokenTones": [3, 4], "meaning": "cooked rice", "hskWord": true },
+        { "id": "t-35", "group": "tone pairs", "hanzi": "我们", "pinyin": "wǒmen", "spokenTones": [3, 5], "meaning": "we", "hskWord": true },
+        { "id": "t-41", "group": "tone pairs", "hanzi": "大家", "pinyin": "dàjiā", "spokenTones": [4, 1], "meaning": "everyone", "hskWord": true },
+        { "id": "t-42", "group": "tone pairs", "hanzi": "大学", "pinyin": "dàxué", "spokenTones": [4, 2], "meaning": "university", "hskWord": true },
+        { "id": "t-43", "group": "tone pairs", "hanzi": "电脑", "pinyin": "diànnǎo", "spokenTones": [4, 3], "meaning": "computer", "hskWord": true },
+        { "id": "t-44", "group": "tone pairs", "hanzi": "电视", "pinyin": "diànshì", "spokenTones": [4, 4], "meaning": "television", "hskWord": true },
+        { "id": "t-45", "group": "tone pairs", "hanzi": "谢谢", "pinyin": "xièxie", "spokenTones": [4, 5], "meaning": "thank you", "hskWord": true },
+        { "id": "t-sandhi-1", "group": "tone changes", "hanzi": "你好", "pinyin": "nǐ hǎo", "spokenTones": [2, 3], "writtenTones": [3, 3], "meaning": "hello", "hskWord": true, "note": "Third + third: the first one rises. Written nǐ hǎo, said ní hǎo." },
+        { "id": "t-sandhi-2", "group": "tone changes", "hanzi": "很好", "pinyin": "hěn hǎo", "spokenTones": [2, 3], "writtenTones": [3, 3], "meaning": "very good", "hskWord": true, "note": "Same rule as 你好: said hén hǎo." },
+        { "id": "t-sandhi-3", "group": "tone changes", "hanzi": "不是", "pinyin": "bú shì", "spokenTones": [2, 4], "writtenTones": [4, 4], "meaning": "is not", "hskWord": true, "note": "不 before a fourth tone becomes a second tone." },
+        { "id": "t-sandhi-4", "group": "tone changes", "hanzi": "不好", "pinyin": "bù hǎo", "spokenTones": [4, 3], "meaning": "not good", "hskWord": true, "note": "No change: 不 only changes before a fourth tone." }
+      ]
+    },
+    {
+      "position": 1,
+      "title": "Hello, my name is…",
+      "intro": {
+        "what": "By the end of this unit you can greet someone, say your name, ask theirs, say whether you're a student or a teacher, and say where you're (not) from. Small sentences, but they're the first two minutes of every new friendship, every class and every party. You'll also learn the two most useful little words in the language: {zh:吗}, which turns any statement into a yes/no question, and {zh:呢}, which bounces a question back: 'and you?'. With these you can already hold a real, tiny conversation.",
+        "culture": "In China, titles matter. Teachers are addressed by surname plus title, {zh:李老师} 'Teacher Li', never by their given name, and {zh:李老师好} works as a greeting on its own; a whole class often says it in chorus when the teacher walks in. Former students keep using the title for life. Many learners also take a Chinese name: usually a common surname such as {zh:王}, {zh:李} or {zh:张}, plus a given name with a pleasant meaning. The learner in this unit's dialogue is {zh:王明}, and {zh:明} means 'bright'. One more thing: {zh:你好吗} is grammatically perfect, but you'll mostly hear it from learners. Friends are more likely to ask {zh:你吃了吗} 'have you eaten?', which is a greeting, not a lunch invitation.",
+        "pronunciation": "Two tone changes appear constantly in this unit. First, two third tones in a row: the first one rises. {zh:你好} is written nǐ hǎo but said ní hǎo, and {zh:很好} is said hén hǎo. Second, {zh:不} is fourth tone (bù), but before another fourth tone it becomes second: {zh:不是} is bú shì. Also listen for the neutral tone in {zh:谢谢} xièxie, {zh:名字} míngzi and {zh:学生} xuésheng: the second syllable is short and light."
+      },
+      "words": [
+        { "hanzi": "我", "pinyin": "wǒ", "pinyinNumbered": "wo3", "meaning": "I, me", "partOfSpeech": "pronoun" },
+        { "hanzi": "你", "pinyin": "nǐ", "pinyinNumbered": "ni3", "meaning": "you", "partOfSpeech": "pronoun" },
+        { "hanzi": "他", "pinyin": "tā", "pinyinNumbered": "ta1", "meaning": "he, him", "partOfSpeech": "pronoun", "note": "Sounds exactly like 她. Only the written form shows the difference." },
+        { "hanzi": "她", "pinyin": "tā", "pinyinNumbered": "ta1", "meaning": "she, her", "partOfSpeech": "pronoun", "note": "Contains 女 'woman'." },
+        { "hanzi": "是", "pinyin": "shì", "pinyinNumbered": "shi4", "meaning": "to be (links two nouns)", "partOfSpeech": "verb" },
+        { "hanzi": "不", "pinyin": "bù", "pinyinNumbered": "bu4", "meaning": "not, no", "partOfSpeech": "adverb", "note": "Becomes bú before a fourth tone." },
+        { "hanzi": "好", "pinyin": "hǎo", "pinyinNumbered": "hao3", "meaning": "good, well", "partOfSpeech": "adjective" },
+        { "hanzi": "你好", "pinyin": "nǐ hǎo", "pinyinNumbered": "ni3 hao3", "meaning": "hello", "partOfSpeech": "phrase", "note": "Said ní hǎo." },
+        { "hanzi": "很", "pinyin": "hěn", "pinyinNumbered": "hen3", "meaning": "very; links a subject to an adjective", "partOfSpeech": "adverb" },
+        { "hanzi": "也", "pinyin": "yě", "pinyinNumbered": "ye3", "meaning": "also, too", "partOfSpeech": "adverb" },
+        { "hanzi": "吗", "pinyin": "ma", "pinyinNumbered": "ma5", "meaning": "question particle for yes/no questions", "partOfSpeech": "particle" },
+        { "hanzi": "呢", "pinyin": "ne", "pinyinNumbered": "ne5", "meaning": "particle: 'and…?', 'what about…?'", "partOfSpeech": "particle" },
+        { "hanzi": "叫", "pinyin": "jiào", "pinyinNumbered": "jiao4", "meaning": "to be called; to call", "partOfSpeech": "verb" },
+        { "hanzi": "什么", "pinyin": "shénme", "pinyinNumbered": "shen2 me5", "meaning": "what", "partOfSpeech": "pronoun" },
+        { "hanzi": "名字", "pinyin": "míngzi", "pinyinNumbered": "ming2 zi5", "meaning": "name", "partOfSpeech": "noun" },
+        { "hanzi": "人", "pinyin": "rén", "pinyinNumbered": "ren2", "meaning": "person", "partOfSpeech": "noun" },
+        { "hanzi": "中国", "pinyin": "Zhōngguó", "pinyinNumbered": "Zhong1 guo2", "meaning": "China", "partOfSpeech": "proper noun", "note": "中 'middle' + 国 'country'." },
+        { "hanzi": "老师", "pinyin": "lǎoshī", "pinyinNumbered": "lao3 shi1", "meaning": "teacher", "partOfSpeech": "noun" },
+        { "hanzi": "学生", "pinyin": "xuésheng", "pinyinNumbered": "xue2 sheng5", "meaning": "student", "partOfSpeech": "noun" },
+        { "hanzi": "谢谢", "pinyin": "xièxie", "pinyinNumbered": "xie4 xie5", "meaning": "thank you", "partOfSpeech": "verb" },
+        { "hanzi": "再见", "pinyin": "zàijiàn", "pinyinNumbered": "zai4 jian4", "meaning": "goodbye", "partOfSpeech": "phrase", "note": "再 'again' + 见 'see'." }
+      ],
+      "grammar": [
+        {
+          "id": "g1-shi",
+          "title": "是: A is B",
+          "pattern": "Subject + 是 + Noun · negative: Subject + 不是 + Noun",
+          "explanation": "{zh:是} links two nouns: 'I am a student', 'he is a teacher'. It never changes form: no am/is/are, no past or future. To say 'not', put {zh:不} in front: {zh:不是}, said bú shì. Careful: {zh:是} is only for nouns. Adjectives like 'good' work differently (see the next point).",
+          "examples": [
+            { "hanzi": "我是学生。", "pinyin": "Wǒ shì xuésheng.", "translation": "I'm a student.", "cloze": { "answer": "是", "choices": ["是", "很", "叫"] } },
+            { "hanzi": "他是老师。", "pinyin": "Tā shì lǎoshī.", "translation": "He's a teacher.", "cloze": { "answer": "是", "choices": ["是", "很", "也"] } },
+            { "hanzi": "她是中国人。", "pinyin": "Tā shì Zhōngguórén.", "translation": "She's Chinese.", "cloze": { "answer": "是", "choices": ["是", "叫", "很"] } },
+            { "hanzi": "我不是老师。", "pinyin": "Wǒ bú shì lǎoshī.", "translation": "I'm not a teacher.", "cloze": { "answer": "不", "choices": ["不", "也", "很"] } }
+          ]
+        },
+        {
+          "id": "g1-hen",
+          "title": "很 + adjective: I'm good",
+          "pattern": "Subject + 很 + Adjective · negative: Subject + 不 + Adjective",
+          "contrastGroup": "shi-vs-hen",
+          "explanation": "A classic beginner mistake is {zh:我是好}, which sounds like 'I am a good'. Adjectives don't take {zh:是}. Instead, put {zh:很} in front: {zh:我很好}. Literally 'I very good', but here {zh:很} mostly just links the subject to the adjective, without much 'very' in it. The negative uses {zh:不} alone: {zh:我不好}.",
+          "examples": [
+            { "hanzi": "我很好。", "pinyin": "Wǒ hěn hǎo.", "translation": "I'm good.", "cloze": { "answer": "很", "choices": ["很", "是", "吗"] } },
+            { "hanzi": "他很好。", "pinyin": "Tā hěn hǎo.", "translation": "He's fine.", "cloze": { "answer": "很", "choices": ["很", "是", "叫"] } },
+            { "hanzi": "她不好。", "pinyin": "Tā bù hǎo.", "translation": "She isn't well.", "cloze": { "answer": "不", "choices": ["不", "是", "很"] } }
+          ]
+        },
+        {
+          "id": "g1-ma",
+          "title": "吗: yes/no questions",
+          "pattern": "Statement + 吗？",
+          "contrastGroup": "question-particles",
+          "explanation": "Take any statement, add {zh:吗} at the end, and it becomes a yes/no question: {zh:你是学生} 'you are a student' → {zh:你是学生吗？} 'are you a student?'. The word order doesn't change. Chinese has no single word for 'yes': you answer by repeating the verb, {zh:是} '(I) am' or {zh:不是} '(I) am not'.",
+          "examples": [
+            { "hanzi": "你是学生吗？", "pinyin": "Nǐ shì xuésheng ma?", "translation": "Are you a student?", "cloze": { "answer": "吗", "choices": ["吗", "呢", "很"] } },
+            { "hanzi": "他是中国人吗？", "pinyin": "Tā shì Zhōngguórén ma?", "translation": "Is he Chinese?", "cloze": { "answer": "吗", "choices": ["吗", "呢", "也"] } },
+            { "hanzi": "你好吗？", "pinyin": "Nǐ hǎo ma?", "translation": "How are you?", "note": "Textbook classic. Correct, but native speakers rarely use it.", "cloze": { "answer": "吗", "choices": ["吗", "呢", "是"] } }
+          ]
+        },
+        {
+          "id": "g1-shenme",
+          "title": "什么: question words stay in place",
+          "pattern": "Subject + Verb + 什么 (+ Noun)？",
+          "explanation": "English moves 'what' to the front of the sentence. Chinese leaves the question word exactly where the answer goes: {zh:我叫王明} 'I'm called Wang Ming' → {zh:你叫什么名字？} 'you're called what name?'. Think of it as a fill-in-the-blank. A sentence with a question word is already a question, so it takes no {zh:吗}.",
+          "examples": [
+            { "hanzi": "你叫什么名字？", "pinyin": "Nǐ jiào shénme míngzi?", "translation": "What's your name?", "cloze": { "answer": "什么", "choices": ["什么", "吗", "呢"] } },
+            { "hanzi": "我叫王明。", "pinyin": "Wǒ jiào Wáng Míng.", "translation": "My name is Wang Ming.", "cloze": { "answer": "叫", "choices": ["叫", "是", "很"] } },
+            { "hanzi": "她叫什么名字？", "pinyin": "Tā jiào shénme míngzi?", "translation": "What's her name?", "cloze": { "answer": "什么", "choices": ["什么", "吗", "也"] } },
+            { "hanzi": "他叫李月吗？", "pinyin": "Tā jiào Lǐ Yuè ma?", "translation": "Is he called Li Yue?", "note": "With a name instead of 什么, you need 吗 again.", "cloze": { "answer": "吗", "choices": ["吗", "什么", "呢"] } }
+          ]
+        },
+        {
+          "id": "g1-ne",
+          "title": "呢: and you?",
+          "pattern": "(Statement,) + Noun/Pronoun + 呢？",
+          "contrastGroup": "question-particles",
+          "explanation": "{zh:呢} bounces a question back: {zh:我是学生，你呢？} 'I'm a student, and you?'. It means 'what about…?'. Compare it with {zh:吗}: 吗 asks yes or no; 呢 asks the same question again, about someone else.",
+          "examples": [
+            { "hanzi": "我很好，你呢？", "pinyin": "Wǒ hěn hǎo, nǐ ne?", "translation": "I'm good, and you?", "cloze": { "answer": "呢", "choices": ["呢", "吗", "也"] } },
+            { "hanzi": "我是学生，你呢？", "pinyin": "Wǒ shì xuésheng, nǐ ne?", "translation": "I'm a student, what about you?", "cloze": { "answer": "呢", "choices": ["呢", "吗", "很"] } },
+            { "hanzi": "我叫李月，你呢？", "pinyin": "Wǒ jiào Lǐ Yuè, nǐ ne?", "translation": "I'm Li Yue, and you?", "cloze": { "answer": "呢", "choices": ["呢", "吗", "什么"] } }
+          ]
+        },
+        {
+          "id": "g1-ye",
+          "title": "也: also, too",
+          "pattern": "Subject + 也 + Verb/Adjective",
+          "explanation": "{zh:也} means 'also', and it has a fixed place: right after the subject, before the verb. {zh:我也是学生}, never '我是也学生'. It also comes before {zh:很} and {zh:不}: {zh:我也很好}, {zh:他也不是老师}.",
+          "examples": [
+            { "hanzi": "我也是学生。", "pinyin": "Wǒ yě shì xuésheng.", "translation": "I'm a student too.", "cloze": { "answer": "也", "choices": ["也", "很", "不"] } },
+            { "hanzi": "我也很好。", "pinyin": "Wǒ yě hěn hǎo.", "translation": "I'm good too.", "cloze": { "answer": "也", "choices": ["也", "是", "吗"] } },
+            { "hanzi": "他也不是老师。", "pinyin": "Tā yě bú shì lǎoshī.", "translation": "He isn't a teacher either.", "cloze": { "answer": "也", "choices": ["也", "很", "呢"] } }
+          ]
+        }
+      ],
+      "dialogue": {
+        "title": "First day of class",
+        "topic": "greetings and introductions",
+        "setting": "A language school. 王明, a learner who has just picked a Chinese name, meets 李月 in the corridor and assumes she's a classmate.",
+        "speakers": { "A": "李月", "B": "王明" },
+        "lines": [
+          { "position": 1, "speaker": "B", "hanzi": "你好！", "pinyin": "Nǐ hǎo!", "translation": "Hi!" },
+          { "position": 2, "speaker": "A", "hanzi": "你好！你叫什么名字？", "pinyin": "Nǐ hǎo! Nǐ jiào shénme míngzi?", "translation": "Hi! What's your name?" },
+          { "position": 3, "speaker": "B", "hanzi": "我叫王明。你呢？", "pinyin": "Wǒ jiào Wáng Míng. Nǐ ne?", "translation": "I'm Wang Ming. And you?" },
+          { "position": 4, "speaker": "A", "hanzi": "我叫李月。你是中国人吗？", "pinyin": "Wǒ jiào Lǐ Yuè. Nǐ shì Zhōngguórén ma?", "translation": "I'm Li Yue. Are you Chinese?" },
+          { "position": 5, "speaker": "B", "hanzi": "不是，我不是中国人。", "pinyin": "Bú shì, wǒ bú shì Zhōngguórén.", "translation": "No, I'm not Chinese." },
+          { "position": 6, "speaker": "A", "hanzi": "你是学生吗？", "pinyin": "Nǐ shì xuésheng ma?", "translation": "Are you a student?" },
+          { "position": 7, "speaker": "B", "hanzi": "是，我是学生。你也是学生吗？", "pinyin": "Shì, wǒ shì xuésheng. Nǐ yě shì xuésheng ma?", "translation": "Yes, I'm a student. Are you a student too?" },
+          { "position": 8, "speaker": "A", "hanzi": "不是，我是老师。", "pinyin": "Bú shì, wǒ shì lǎoshī.", "translation": "No, I'm a teacher." },
+          { "position": 9, "speaker": "B", "hanzi": "李老师好！", "pinyin": "Lǐ lǎoshī hǎo!", "translation": "Hello, Teacher Li!" },
+          { "position": 10, "speaker": "A", "hanzi": "你好！", "pinyin": "Nǐ hǎo!", "translation": "Hello!" },
+          { "position": 11, "speaker": "B", "hanzi": "李老师，你好吗？", "pinyin": "Lǐ lǎoshī, nǐ hǎo ma?", "translation": "Teacher Li, how are you?" },
+          { "position": 12, "speaker": "A", "hanzi": "我很好，谢谢！你呢？", "pinyin": "Wǒ hěn hǎo, xièxie! Nǐ ne?", "translation": "I'm very well, thanks! And you?" },
+          { "position": 13, "speaker": "B", "hanzi": "我也很好，谢谢！", "pinyin": "Wǒ yě hěn hǎo, xièxie!", "translation": "I'm good too, thanks!" },
+          { "position": 14, "speaker": "A", "hanzi": "再见！", "pinyin": "Zàijiàn!", "translation": "Bye!" }
+        ],
+        "questions": [
+          { "question": "What does Li Yue first assume about Wang Ming?", "choices": ["That he is Chinese", "That he is a teacher", "That he is her brother", "That he is lost"], "answerIndex": 0 },
+          { "question": "Is Wang Ming a student?", "choices": ["Yes", "No", "The dialogue doesn't say"], "answerIndex": 0 },
+          { "question": "What is Li Yue's job?", "choices": ["Student", "Teacher", "Doctor", "The dialogue doesn't say"], "answerIndex": 1 },
+          { "question": "How does Wang Ming greet her once he knows her job?", "choices": ["李老师好！", "李月好！", "你好吗老师？", "再见！"], "answerIndex": 0 },
+          { "question": "How is Li Yue doing?", "choices": ["Not well", "Very well", "She doesn't say", "Tired"], "answerIndex": 1 }
+        ]
+      }
+    }
+  ]
+}
