@@ -23,3 +23,4 @@ cd frontend && npm test
 
 - [TUTORIAL.md](TUTORIAL.md): a step-by-step refresher of Spring Boot and Angular core concepts that builds the app's foundation.
 - [TODO.md](TODO.md): the plan for building the app on top of it.
+- [AUDIO.md](AUDIO.md): choosing the text-to-speech voice for the pronunciation audio.
