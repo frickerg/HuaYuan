@@ -20,22 +20,23 @@ The result is `backend/build/libs/huayuan.jar` (about 27 MB). It contains everyt
 ## Use it
 
 ```bash
-java -jar backend/build/libs/huayuan.jar     # from the repository root; then open http://localhost:8080
+java -jar backend/build/libs/huayuan.jar     # from the repository root; then open http://localhost:8090
 ```
 
 - One process serves the app and the API, on this computer only (`127.0.0.1`): there is no login.
 - Progress is saved in `~/.huayuan/huayuan.mv.db`. Copy that file to back it up; stop the app first.
+- It runs alongside development at any time: different port (8090), different database. Building the jar while `npm start` runs is safe too.
 - Days start at midnight in the computer's time zone. Set `--huayuan.zone=Asia/Tokyo` to choose one.
 - Daily limits (8 words, 2 grammar points) are `huayuan.limits.*` in `application.properties`.
 
 ## Develop
 
 ```bash
-cd backend  && ./gradlew bootRun    # API on http://localhost:8080
+cd backend  && ./gradlew bootRun    # dev profile: API on http://localhost:8080, data in backend/data/
 cd frontend && npm start            # UI on http://localhost:4200, reloads on save, forwards /api to the backend
 ```
 
-Demo tools ("Skip to tomorrow", "Reset progress") are off. To try a fresh learner without touching your progress:
+Development never touches your real progress (`~/.huayuan`): delete `backend/data/` for a fresh learner. Demo tools ("Skip to tomorrow", "Reset progress") are off; to try them on a throwaway learner:
 
 ```bash
 ./gradlew bootRun --args='--huayuan.demo-tools=true --spring.datasource.url=jdbc:h2:mem:demo'

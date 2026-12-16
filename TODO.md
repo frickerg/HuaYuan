@@ -372,4 +372,5 @@ Build on this code; don't recreate it.
 14. **Packaging**
    - A Gradle task builds the frontend and copies `dist/frontend/browser/` into `static/`.
    - A controller forwards any path that is not under `/api` and is not a file to `index.html`.
-   - *Done when:* `java -jar` serves both the app and the API on port 8080, and deep links survive a reload.
+   - **Ports and data:** production (`java -jar`) uses port 8090 and `~/.huayuan`; `./gradlew bootRun` runs the `dev` profile on port 8080 with `backend/data/`. Both run at the same time, and building the jar never reinstalls `node_modules` under a running `ng serve`.
+   - *Done when:* `java -jar` serves both the app and the API on port 8090 while a dev backend runs on 8080, and deep links survive a reload.

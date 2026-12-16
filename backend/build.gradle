@@ -35,11 +35,12 @@ tasks.named('test') {
 def frontendDir = file('../frontend')
 
 tasks.register('installFrontend', Exec) {
-	description = 'Installs the frontend packages (npm ci).'
+	description = 'Installs the frontend packages (npm ci), only when they are missing or package-lock.json changed.'
 	workingDir = frontendDir
 	commandLine 'npm', 'ci', '--no-audit', '--no-fund'
-	inputs.file(new File(frontendDir, 'package-lock.json'))
-	outputs.dir(new File(frontendDir, 'node_modules'))
+	// npm ci deletes node_modules first: never run it under a running dev server without a reason
+	def installed = new File(frontendDir, 'node_modules/.package-lock.json')
+	onlyIf { !installed.exists() || new File(frontendDir, 'package-lock.json').lastModified() > installed.lastModified() }
 }
 
 tasks.register('buildFrontend', Exec) {
@@ -50,6 +51,11 @@ tasks.register('buildFrontend', Exec) {
 	inputs.dir(new File(frontendDir, 'src'))
 	inputs.files(new File(frontendDir, 'angular.json'), new File(frontendDir, 'package-lock.json'))
 	outputs.dir(new File(frontendDir, 'dist/frontend/browser'))
+}
+
+// ./gradlew bootRun is development: port 8080 and backend/data (application-dev.properties)
+tasks.named('bootRun') {
+	systemProperty 'spring.profiles.active', 'dev'
 }
 
 tasks.named('bootJar') {
