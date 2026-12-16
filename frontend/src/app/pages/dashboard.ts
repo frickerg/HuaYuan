@@ -52,7 +52,7 @@ import { relativeDay, stepLabel } from '../shared/labels';
                 </div>
               }
             </div>
-            <p class="muted small">Words started: {{ s.wordsStarted }} of {{ s.wordsTotal }} in this prototype (HSK 1 has 500).</p>
+            <p class="muted small">HSK 1 words started: {{ s.wordsStarted }} of {{ s.wordsTotal }}.</p>
           </div>
 
           <div class="panel listen">

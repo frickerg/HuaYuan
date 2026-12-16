@@ -51,6 +51,15 @@ public class ContentService {
         return ids.stream().map(this::word).toList();
     }
 
+    public int wordCount(int unitId) {
+        return jdbc.sql("select count(*) from word where unit_id = ?").param(unitId).query(Integer.class).single();
+    }
+
+    public int grammarCount(int unitId) {
+        return jdbc.sql("select count(*) from grammar_point where unit_id = ?").param(unitId)
+                .query(Integer.class).single();
+    }
+
     public WordView word(int id) {
         return jdbc.sql("select id, unit_id, hanzi, pinyin, meaning, part_of_speech, note from word where id = ?")
                 .param(id)

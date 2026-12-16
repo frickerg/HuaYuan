@@ -45,9 +45,9 @@ import { stepLabel } from '../shared/labels';
             </div>
           </li>
         }
-        <li class="upcoming future">
-          <div class="node">…</div>
-          <div class="panel body"><h2>More units</h2><p class="muted small">Family, numbers and age, time, food and cooking, shopping… about 25 units cover all 500 HSK 1 words. Not part of this prototype yet.</p></div>
+        <li class="finish">
+          <div class="node">🎓</div>
+          <div class="panel body"><h2>HSK 1 complete</h2><p class="muted small">All 500 words of HSK 3.0 level 1, with grammar and a conversation in every unit. Next stop: HSK 2.</p></div>
         </li>
       </ol>
     </div>`,
@@ -62,7 +62,8 @@ import { stepLabel } from '../shared/labels';
     .current .node { background: var(--red); border-color: var(--red); color: #fff; box-shadow: 0 0 0 6px var(--red-soft); }
     .current .body { border-color: var(--red); }
     .upcoming .body { background: var(--paper); box-shadow: none; }
-    .future .body { opacity: .6; }
+    .finish .body { background: var(--gold-soft); box-shadow: none; }
+    .finish .node { background: var(--gold); border-color: var(--gold); }
     .body h2 { margin: 2px 0 8px; }
     .progress { margin: 6px 0 4px; }`,
 })

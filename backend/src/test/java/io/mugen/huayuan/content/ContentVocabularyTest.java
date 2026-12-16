@@ -31,7 +31,6 @@ class ContentVocabularyTest {
     @Test
     void sentencesUseOnlyKnownWords() {
         Map<String, Dictionary.Entry> entries = dictionary.entries();
-        var segmenter = dictionary.segmenter();
         List<Sentence> sentences = jdbc.sql("""
                 select p.unit_id, e.hanzi from grammar_example e join grammar_point p on p.id = e.grammar_point_id
                 union all
@@ -40,7 +39,14 @@ class ContentVocabularyTest {
         assertThat(sentences).isNotEmpty();
         List<String> problems = new ArrayList<>();
         for (Sentence s : sentences) {
-            for (Token t : segmenter.segment(s.hanzi())) {
+            // segment with only the words known by that unit, so a later compound never hides known parts
+            Map<String, String> known = new java.util.HashMap<>();
+            entries.forEach((k, e) -> {
+                if (e.unitId() == null || e.unitId() <= s.unitId()) {
+                    known.put(k, e.kind());
+                }
+            });
+            for (Token t : new io.mugen.huayuan.common.Segmenter(known).segment(s.hanzi())) {
                 Dictionary.Entry e = entries.get(t.text());
                 boolean ok = t.kind().equals("PUNCT") || t.kind().equals("NAME")
                         || (e != null && e.unitId() != null && e.unitId() <= s.unitId());
@@ -62,6 +68,13 @@ class ContentVocabularyTest {
                 }
             }
         }
+    }
+
+    @Test
+    void everyHskOneWordIsInExactlyOneUnit() {
+        assertThat(jdbc.sql("select count(*) from word").query(Integer.class).single()).isEqualTo(507);
+        assertThat(jdbc.sql("select count(distinct unit_id) from dialogue").query(Integer.class).single())
+                .isEqualTo(24);
     }
 
     @Test

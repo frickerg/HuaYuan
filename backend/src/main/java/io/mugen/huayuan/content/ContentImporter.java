@@ -18,7 +18,10 @@ import io.mugen.huayuan.content.ContentJson.*;
 import io.mugen.huayuan.review.CardType;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Loads content/units.json into the database on first start, and creates every card. */
+/**
+ * Loads content/units.json into the database and creates every card. Runs at every start: units, names and
+ * cards that are already in the database are kept as they are, so new units can be added without losing progress.
+ */
 @Component
 public class ContentImporter implements ApplicationRunner {
 
@@ -35,20 +38,24 @@ public class ContentImporter implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) throws Exception {
-        if (jdbc.sql("select count(*) from unit").query(Integer.class).single() > 0) {
-            return;
-        }
         ContentJson content;
         try (InputStream in = new ClassPathResource("content/units.json").getInputStream()) {
             content = json.readValue(in, ContentJson.class);
         }
         for (NameJson n : content.names()) {
-            jdbc.sql("insert into name_entry (hanzi, pinyin, note) values (?, ?, ?)")
-                    .params(n.hanzi(), n.pinyin(), n.note()).update();
+            if (count("select count(*) from name_entry where hanzi = ?", n.hanzi()) == 0) {
+                jdbc.sql("insert into name_entry (hanzi, pinyin, note) values (?, ?, ?)")
+                        .params(n.hanzi(), n.pinyin(), n.note()).update();
+            }
         }
-        int rank = 1;
+        int rank = count("select coalesce(max(frequency_rank), 0) from word") + 1;
+        int added = 0;
         for (UnitJson u : content.units()) {
             int unitId = u.position();
+            if (count("select count(*) from unit where id = ?", unitId) > 0) {
+                continue;
+            }
+            added++;
             jdbc.sql("""
                     insert into unit (id, position, title, intro_what, intro_culture, intro_pronunciation)
                     values (?, ?, ?, ?, ?, ?)""")
@@ -130,12 +137,40 @@ public class ContentImporter implements ApplicationRunner {
                 }
             }
         }
-        int first = content.units().getFirst().position();
+        if (count("select count(*) from learning_progress") == 0) {
+            int first = content.units().getFirst().position();
+            jdbc.sql("""
+                    insert into learning_progress (id, current_unit_id, current_step, intro_seen, day_offset)
+                    values (1, ?, ?, false, 0)""")
+                    .params(first, firstStep(first)).update();
+        } else {
+            resumeAfterNewUnits();
+        }
+        if (added > 0) {
+            log.info("Imported {} new units", added);
+        }
+    }
+
+    /** A learner who had finished every unit moves on to the first new unit. */
+    private void resumeAfterNewUnits() {
+        record P(int currentUnitId, String currentStep) {
+        }
+        P p = jdbc.sql("select current_unit_id, current_step from learning_progress where id = 1")
+                .query(P.class).single();
+        if (!p.currentStep().equals("DONE")) {
+            return;
+        }
         jdbc.sql("""
-                insert into learning_progress (id, current_unit_id, current_step, intro_seen, day_offset)
-                values (1, ?, ?, false, 0)""")
-                .params(first, firstStep(first)).update();
-        log.info("Imported {} units", content.units().size());
+                select id from unit where position > (select position from unit where id = ?)
+                order by position limit 1""")
+                .param(p.currentUnitId()).query(Integer.class).optional()
+                .ifPresent(next -> jdbc.sql("""
+                        update learning_progress set current_unit_id = ?, current_step = ?, intro_seen = false
+                        where id = 1""").params(next, firstStep(next)).update());
+    }
+
+    private int count(String sql, Object... params) {
+        return jdbc.sql(sql).params(params).query(Integer.class).single();
     }
 
     /** The first step of a unit: TONES when it has tone items, otherwise VOCABULARY. */

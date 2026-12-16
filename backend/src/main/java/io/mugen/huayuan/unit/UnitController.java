@@ -47,7 +47,7 @@ public class UnitController {
             String step = state == UnitState.CURRENT ? p.currentStep() : null;
             int[] done = step == null ? new int[] {0, 0} : progress.stepProgress(u.id(), step);
             return new PathUnit(u.id(), u.position(), u.title(), state, step, done[0], done[1],
-                    content.words(u.id()).size(), dialogueId(u.id()).orElse(null));
+                    content.wordCount(u.id()), dialogueId(u.id()).orElse(null));
         }).toList();
     }
 
@@ -85,7 +85,7 @@ public class UnitController {
                 total = last.map(Score::total).orElse(null);
             }
             return new LibraryEntry(u, progress.completedAt(u.id()).orElseThrow(), dialogueId, title,
-                    content.words(u.id()).size(), content.grammarPoints(u.id()).size(), listened, score, total);
+                    content.wordCount(u.id()), content.grammarCount(u.id()), listened, score, total);
         }).toList();
     }
 
