@@ -2,8 +2,8 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-export type UnitState = 'UPCOMING' | 'CURRENT' | 'COMPLETE';
-export type Step = 'TONES' | 'VOCABULARY' | 'GRAMMAR' | 'DONE';
+export type UnitState = 'LOCKED' | 'OPEN' | 'CURRENT' | 'COMPLETE';
+export type Step = 'TONES' | 'VOCABULARY' | 'GRAMMAR' | 'QUIZ' | 'DONE';
 export type Grade = 'AGAIN' | 'HARD' | 'GOOD' | 'EASY';
 export type CardType =
   | 'TONE_LISTEN' | 'HANZI_TO_MEANING' | 'AUDIO_TO_HANZI' | 'MEANING_TO_HANZI'
@@ -45,14 +45,16 @@ export interface Next {
   card: Card | null; unit: UnitIntro | null; grammarPoint: GrammarPoint | null;
   counts: { dueNow: number; reviewedToday: number; newLeftToday: number };
   message: string | null; nextDueAt: number | null;
+  /** Set when the session waits for this conversation's test. */
+  dialogueId: number | null;
 }
 export interface ReviewResult { intervalDays: number; dueAt: number; events: string[]; }
 export interface PathUnit {
   id: number; position: number; title: string; state: UnitState; currentStep: Step | null;
-  introduced: number; total: number; wordCount: number; dialogueId: number | null;
+  introduced: number; total: number; wordCount: number; dialogueId: number | null; quizPassed: boolean;
 }
 export interface UnitDetail {
-  unit: UnitIntro; state: UnitState; currentStep: Step | null; words: Word[]; tones: ToneItem[];
+  unit: UnitIntro; state: UnitState; currentStep: Step | null; quizPassed: boolean; words: Word[]; tones: ToneItem[];
   grammar: GrammarPoint[]; dialogueId: number | null; dialogueTitle: string | null;
 }
 export interface LibraryEntry {
@@ -67,14 +69,17 @@ export interface Dialogue {
   lines: { line: Line; tokens: Token[] }[];
   questions: { position: number; question: string; choices: string[] }[];
 }
-export interface QuizResult { score: number; total: number; correctAnswers: number[]; }
+export interface QuizResult {
+  score: number; total: number; correctAnswers: number[]; passed: boolean; passScore: number; unlockedUnitId: number | null;
+}
 export interface Stats {
   currentUnitId: number; currentUnitTitle: string; currentStep: Step; stepIntroduced: number; stepTotal: number;
   dueToday: { tones: number; words: number; grammar: number };
   newLeftToday: number; reviewedToday: number; streak: number;
   forecast: { date: string; count: number }[];
   listenAgain: { dialogueId: number; title: string; unitId: number; unitTitle: string; lastListenedAt: number | null } | null;
-  wordsStarted: number; wordsTotal: number; today: string; dayOffset: number;
+  wordsStarted: number; wordsTotal: number; today: string; dayOffset: number; demoTools: boolean;
+  testDialogueId: number | null;
 }
 
 /** All calls to the Spring Boot backend, as promises. */

@@ -17,7 +17,8 @@ public class TimeService {
 
     public TimeService(JdbcClient jdbc, HuaYuanProperties props) {
         this.jdbc = jdbc;
-        this.zone = ZoneId.of(props.zone());
+        // huayuan.zone, or the computer's own time zone when it isn't set
+        this.zone = props.zone() == null || props.zone().isBlank() ? ZoneId.systemDefault() : ZoneId.of(props.zone());
     }
 
     public long now() {

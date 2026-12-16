@@ -4,8 +4,15 @@ export const stepLabel: Record<Step, string> = {
   TONES: 'Sounds & tones',
   VOCABULARY: 'Vocabulary',
   GRAMMAR: 'Grammar',
+  QUIZ: 'Conversation test',
   DONE: 'All units done',
 };
+
+/** 'missing' for a 404, or the server's explanation of why a unit is locked. */
+export function lockMessage(e: unknown): string {
+  const err = e as { status?: number; error?: { detail?: string } };
+  return err?.status === 403 ? err.error?.detail ?? 'Pass the previous unit\'s conversation test to open this unit.' : 'missing';
+}
 
 export function toneNumberToMark(tone: number): string {
   return ['', 'ˉ', 'ˊ', 'ˇ', 'ˋ', '·'][tone] ?? '?';

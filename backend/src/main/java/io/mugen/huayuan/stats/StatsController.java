@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.mugen.huayuan.common.HuaYuanProperties;
 import io.mugen.huayuan.common.TimeService;
 import io.mugen.huayuan.content.ContentService;
 import io.mugen.huayuan.progress.ProgressService;
@@ -30,7 +31,8 @@ public class StatsController {
     public record Stats(int currentUnitId, String currentUnitTitle, String currentStep, int stepIntroduced,
                         int stepTotal, Due dueToday, int newLeftToday, int reviewedToday, int streak,
                         List<DayForecast> forecast, ListenAgain listenAgain, int wordsStarted, int wordsTotal,
-                        String today, int dayOffset) {
+                        String today, int dayOffset, boolean demoTools,
+                        Integer testDialogueId) {
     }
 
     private final JdbcClient jdbc;
@@ -38,9 +40,11 @@ public class StatsController {
     private final ProgressService progress;
     private final ContentService content;
     private final ReviewService reviews;
+    private final HuaYuanProperties props;
 
     public StatsController(JdbcClient jdbc, TimeService time, ProgressService progress, ContentService content,
-                           ReviewService reviews) {
+                           ReviewService reviews, HuaYuanProperties props) {
+        this.props = props;
         this.jdbc = jdbc;
         this.time = time;
         this.progress = progress;
@@ -94,7 +98,8 @@ public class StatsController {
         var next = reviews.next();
         return new Stats(p.currentUnitId(), content.unitIntro(p.currentUnitId()).title(), p.currentStep(), step[0],
                 step[1], due, next.counts().newLeftToday(), next.counts().reviewedToday(), streak, forecast, listen,
-                wordsStarted, wordsTotal, today.toString(), p.dayOffset());
+                wordsStarted, wordsTotal, today.toString(), p.dayOffset(), props.demoTools(),
+                p.currentStep().equals("QUIZ") ? progress.dialogueOf(p.currentUnitId()).orElse(null) : null);
     }
 
     private int dueBefore(long end, String... types) {

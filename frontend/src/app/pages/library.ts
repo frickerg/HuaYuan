@@ -46,7 +46,7 @@ import { relativeDay } from '../shared/labels';
   styles: `
     .list { margin-top: 24px; }
     .entry { display: grid; grid-template-columns: 64px 1fr; gap: 20px; }
-    .seal { width: 64px; height: 64px; border-radius: 14px; background: var(--jade); color: #fff; display: grid; place-items: center;
+    .seal { width: 64px; height: 64px; border-radius: 14px; background: var(--jade); color: var(--on-accent); display: grid; place-items: center;
             font-size: 28px; font-weight: 700; }
     h2 { margin: 4px 0 12px; }
     .links { margin-bottom: 8px; }

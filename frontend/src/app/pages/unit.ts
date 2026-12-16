@@ -1,3 +1,4 @@
+import { lockMessage } from '../shared/labels';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api, ToneItem, UnitDetail } from '../core/api';
@@ -21,7 +22,7 @@ import { GrammarPointView } from '../shared/grammar-point';
           <span class="spacer"></span>
           @if (d.state === 'COMPLETE') { <span class="chip jade">Complete · in your library</span> }
           @else if (d.state === 'CURRENT') { <span class="chip red">Current · {{ stepName(d) }}</span> }
-          @else { <span class="chip">Coming up · reading ahead won't change your progress</span> }
+          @else { <span class="chip">Open · starts after your current unit</span> }
         </div>
 
         <div class="layout">
@@ -93,8 +94,11 @@ import { GrammarPointView } from '../shared/grammar-point';
           }
         }
       </div>
-    } @else if (error()) {
-      <div class="page"><div class="panel"><h2>Unit not found</h2><a routerLink="/path" class="btn">Back to the path</a></div></div>
+    } @else if (error(); as e) {
+      <div class="page"><div class="panel">
+        @if (e === 'missing') { <h2>Unit not found</h2> } @else { <h2>🔒 Locked</h2><p class="muted">{{ e }}</p> }
+        <a routerLink="/path" class="btn">Back to the path</a>
+      </div></div>
     }`,
   styles: `
     .head { margin: 10px 0 18px; }
@@ -115,7 +119,7 @@ export class UnitPage {
   private readonly api = inject(Api);
   readonly id = input.required<string>();
   readonly detail = signal<UnitDetail | null>(null);
-  readonly error = signal(false);
+  readonly error = signal<string | null>(null);
   readonly toneGroups = computed(() => {
     const groups = new Map<string, ToneItem[]>();
     for (const t of this.detail()?.tones ?? []) groups.set(t.group, [...(groups.get(t.group) ?? []), t]);
@@ -126,8 +130,8 @@ export class UnitPage {
     effect(() => {
       const id = Number(this.id());
       this.detail.set(null);
-      this.error.set(false);
-      this.api.unit(id).then(d => this.detail.set(d), () => this.error.set(true));
+      this.error.set(null);
+      this.api.unit(id).then(d => this.detail.set(d), e => this.error.set(lockMessage(e)));
     });
   }
   stepName(d: UnitDetail) { return d.currentStep ? stepLabel[d.currentStep] : ''; }

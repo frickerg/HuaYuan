@@ -37,7 +37,7 @@ public class ReviewService {
     }
 
     public record Next(String kind, CardView card, UnitIntro unit, GrammarPointView grammarPoint, Counts counts,
-                       String message, Long nextDueAt) {
+                       String message, Long nextDueAt, Integer dialogueId) {
     }
 
     public record ReviewResult(int intervalDays, long dueAt, List<String> events) {
@@ -67,14 +67,15 @@ public class ReviewService {
     // ---- main queue ----
 
     public Next next() {
+        progress.update(); // moves on if the conversation test was passed since
         Progress p = progress.get();
         long now = time.now();
         long today = time.startOfToday();
         List<CardRow> all = cards.queue("MAIN");
         Counts counts = counts(all, p, now, today);
 
-        if (!p.introSeen() && !p.currentStep().equals("DONE")) {
-            return new Next("UNIT_INTRO", null, content.unitIntro(p.currentUnitId()), null, counts, null, null);
+        if (!p.introSeen() && !p.currentStep().equals("DONE") && !p.currentStep().equals("QUIZ")) {
+            return new Next("UNIT_INTRO", null, content.unitIntro(p.currentUnitId()), null, counts, null, null, null);
         }
         Optional<CardRow> pick = due(all, now).or(() -> sibling(all, today)).or(() -> production(all, today));
         if (pick.isPresent()) {
@@ -93,7 +94,7 @@ public class ReviewService {
                 if (prefix.equals("gp:")) {
                     GrammarPointView point = content.grammarPoint(c.itemKey().substring(3));
                     if (!point.introduced()) {
-                        return new Next("GRAMMAR_INTRO", null, null, point, counts, null, null);
+                        return new Next("GRAMMAR_INTRO", null, null, point, counts, null, null, null);
                     }
                 }
                 return card(c, counts);
@@ -108,15 +109,18 @@ public class ReviewService {
         Long nextDue = all.stream().filter(c -> !c.isNew()).map(CardRow::dueAt).min(Long::compare).orElse(null);
         String message = switch (p.currentStep()) {
             case "DONE" -> "You've finished every unit available so far. Reviews keep coming back.";
+            case "QUIZ" -> "Every card of this unit is introduced. Pass its conversation test to open the next "
+                    + "unit: until then, only reviews come back.";
             default -> counts.newLeftToday() == 0
                     ? "That's all for today: you've reached today's limit of new items. Come back tomorrow."
                     : "All done for now. New items open once you've seen today's cards again tomorrow.";
         };
-        return new Next("DONE", null, null, null, counts, message, nextDue);
+        Integer test = p.currentStep().equals("QUIZ") ? progress.dialogueOf(p.currentUnitId()).orElse(null) : null;
+        return new Next("DONE", null, null, null, counts, message, nextDue, test);
     }
 
     private Next card(CardRow c, Counts counts) {
-        return new Next("CARD", view(c), null, null, counts, null, null);
+        return new Next("CARD", view(c), null, null, counts, null, null, null);
     }
 
     /** A card just graded AGAIN: shown again in the same session, even a little early. */
@@ -227,6 +231,7 @@ public class ReviewService {
     // ---- practice queue (optional conversation cards) ----
 
     public Next nextPractice(int dialogueId) {
+        progress.dialogueUnit(dialogueId).ifPresent(progress::requireUnlocked);
         long now = time.now();
         long today = time.startOfToday();
         List<CardRow> all = cards.practiceForDialogue(dialogueId);
@@ -248,7 +253,7 @@ public class ReviewService {
             return card(pick.get(), counts);
         }
         return new Next("DONE", null, null, null, counts,
-                "Practice done for today. Come back tomorrow for more lines.", null);
+                "Practice done for today. Come back tomorrow for more lines.", null, null);
     }
 
     // ---- views ----

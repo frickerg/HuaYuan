@@ -13,7 +13,9 @@ import { relativeDay, stepLabel } from '../shared/labels';
           <div class="hero-text">
             <div class="eyebrow">Unit {{ s.currentUnitId }} · {{ label(s) }}</div>
             <h1>{{ s.currentUnitTitle }}</h1>
-            @if (s.currentStep !== 'DONE') {
+            @if (s.currentStep === 'QUIZ') {
+              <p class="muted">All cards of this unit are introduced. Listen to its conversation and pass the test (3 of 4 right) to open the next unit. Your reviews keep going meanwhile.</p>
+            } @else if (s.currentStep !== 'DONE') {
               <div class="progress"><span [style.width.%]="pct(s)"></span></div>
               <p class="muted small">{{ s.stepIntroduced }} of {{ s.stepTotal }} cards introduced in this step</p>
             } @else {
@@ -23,6 +25,9 @@ import { relativeDay, stepLabel } from '../shared/labels';
               <a routerLink="/session" class="btn primary big">
                 @if (dueTotal() > 0) { Review {{ dueTotal() }} due · then new } @else if (s.newLeftToday > 0) { Learn something new } @else { Open today's session }
               </a>
+              @if (s.testDialogueId) {
+                <a [routerLink]="['/conversation', s.testDialogueId]" fragment="test" class="btn jade big">▶ Take the test</a>
+              }
               <a [routerLink]="['/units', s.currentUnitId]" class="btn">Unit overview</a>
             </div>
           </div>
@@ -69,6 +74,7 @@ import { relativeDay, stepLabel } from '../shared/labels';
           </div>
         </section>
 
+        @if (s.demoTools) {
         <section class="panel demo">
           <div class="row">
             <div>
@@ -80,9 +86,10 @@ import { relativeDay, stepLabel } from '../shared/labels';
             <button class="btn ghost" (click)="reset()">Reset progress</button>
           </div>
         </section>
+        }
       </div>
     } @else if (error()) {
-      <div class="page"><div class="panel"><h2>Can't reach the backend</h2><p class="muted">Start it with <code>./gradlew bootRun</code> in <code>backend/</code>, then reload.</p></div></div>
+      <div class="page"><div class="panel"><h2>Can't reach the server</h2><p class="muted">Start HuaYuan (see the README), then reload this page.</p></div></div>
     }`,
   styles: `
     .hero { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; padding: 32px;

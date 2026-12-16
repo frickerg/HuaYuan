@@ -1,12 +1,17 @@
 package io.mugen.huayuan.review;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.web.server.ResponseStatusException;
 
 import io.mugen.huayuan.dev.DemoController;
 import io.mugen.huayuan.dialogue.DialogueController;
@@ -14,7 +19,7 @@ import io.mugen.huayuan.unit.UnitController;
 import io.mugen.huayuan.progress.ProgressService;
 import io.mugen.huayuan.progress.ProgressService.UnitState;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:path")
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:path", "huayuan.demo-tools=true"})
 class LearningPathTest {
 
     @Autowired
@@ -66,30 +71,72 @@ class LearningPathTest {
     }
 
     @Test
-    void browsingAheadNeverChangesProgress(@Autowired UnitController units, @Autowired DialogueController dialogues) {
-        var before = progress.get();
-        assertThat(before.currentUnitId()).isZero();
+    void lockedUnitsCannotBeOpened(@Autowired UnitController units, @Autowired DialogueController dialogues) {
+        assertThat(progress.state(0)).isEqualTo(UnitState.CURRENT);
+        assertThat(progress.state(1)).isEqualTo(UnitState.LOCKED);
+        assertForbidden(() -> units.unit(1));
+        int dialogueOne = progress.dialogueOf(1).orElseThrow();
+        assertForbidden(() -> dialogues.dialogue(dialogueOne));
+        assertForbidden(() -> dialogues.quiz(dialogueOne, new DialogueController.QuizRequest(List.of(0, 0, 0, 0))));
+        assertForbidden(() -> reviews.nextPractice(dialogueOne));
+    }
 
-        // open unit 1 before reaching it: introduction, words, grammar, conversation, quiz, practice cards
-        var unit = units.unit(1);
-        assertThat(unit.words()).isNotEmpty();
-        assertThat(unit.grammar()).isNotEmpty();
-        var dialogue = dialogues.dialogue(unit.dialogueId());
-        dialogues.listened(dialogue.id());
-        dialogues.quiz(dialogue.id(), new DialogueController.QuizRequest(java.util.List.of(0, 0, 1, 0, 1)));
-        var practice = reviews.nextPractice(dialogue.id());
-        assertThat(practice.kind()).isEqualTo("CARD");
-        reviews.grade(practice.card().id(), Grade.GOOD);
+    @Test
+    void passingTheConversationTestOpensTheNextUnit(@Autowired DialogueController dialogues) {
+        // unit 0 has no conversation: finishing it opens unit 1
+        studyUntil(() -> progress.isComplete(1));
+        assertThat(progress.get().currentUnitId()).isEqualTo(1);
+        assertThat(progress.get().currentStep()).isEqualTo("QUIZ");
+        assertThat(progress.state(2)).isEqualTo(UnitState.LOCKED);
 
-        assertThat(progress.get()).isEqualTo(before);
-        assertThat(progress.state(1)).isEqualTo(UnitState.UPCOMING);
-        int mainIntroduced = jdbc.sql("""
-                select count(*) from card c join review_state s on s.card_id = c.id
-                where c.queue = 'MAIN' and s.introduced_at is not null""").query(Integer.class).single();
-        assertThat(mainIntroduced).isZero();
-        int grammarIntroduced = jdbc.sql("select count(*) from grammar_point where introduced_at is not null")
-                .query(Integer.class).single();
-        assertThat(grammarIntroduced).isZero();
+        // waiting for the test: no new cards, and the session points at the conversation
+        int dialogueOne = progress.dialogueOf(1).orElseThrow();
+        var next = reviews.next();
+        while (next.kind().equals("CARD")) {
+            assertThat(next.card().unitId()).isLessThanOrEqualTo(1);
+            reviews.grade(next.card().id(), Grade.GOOD);
+            next = reviews.next();
+        }
+        assertThat(next.kind()).isEqualTo("DONE");
+        assertThat(next.dialogueId()).isEqualTo(dialogueOne);
+
+        var right = dialogues.dialogue(dialogueOne).questions().stream().map(q -> correctAnswer(dialogueOne, q.position()))
+                .toList();
+        List<Integer> wrong = right.stream().map(i -> (i + 1) % 2).toList();
+        var failed = dialogues.quiz(dialogueOne, new DialogueController.QuizRequest(wrong));
+        assertThat(failed.passed()).isFalse();
+        assertThat(progress.state(2)).isEqualTo(UnitState.LOCKED);
+
+        var passed = dialogues.quiz(dialogueOne, new DialogueController.QuizRequest(right));
+        assertThat(passed.passed()).isTrue();
+        assertThat(passed.unlockedUnitId()).isEqualTo(2);
+        assertThat(progress.get().currentUnitId()).isEqualTo(2);
+        assertThat(progress.state(2)).isEqualTo(UnitState.CURRENT);
+        assertThat(reviews.next().kind()).isEqualTo("UNIT_INTRO");
+    }
+
+    @Test
+    void passingTheTestEarlyLetsTheNextUnitFollowStraightAway(@Autowired DialogueController dialogues) {
+        studyUntil(() -> progress.get().currentUnitId() == 1);
+        int dialogueOne = progress.dialogueOf(1).orElseThrow();
+        var right = dialogues.dialogue(dialogueOne).questions().stream().map(q -> correctAnswer(dialogueOne, q.position()))
+                .toList();
+        dialogues.quiz(dialogueOne, new DialogueController.QuizRequest(right));
+        assertThat(progress.state(2)).isEqualTo(UnitState.OPEN);
+        assertThat(progress.get().currentUnitId()).as("cards of unit 1 still come first").isEqualTo(1);
+
+        studyUntil(() -> progress.isComplete(1));
+        assertThat(progress.get().currentUnitId()).isEqualTo(2);
+    }
+
+    private int correctAnswer(int dialogueId, int position) {
+        return jdbc.sql("select answer_index from dialogue_question where dialogue_id = ? and position = ?")
+                .params(dialogueId, position).query(Integer.class).single();
+    }
+
+    private static void assertForbidden(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
+        assertThatThrownBy(call).isInstanceOfSatisfying(ResponseStatusException.class,
+                e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
     }
 
     @Test

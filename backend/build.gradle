@@ -30,3 +30,33 @@ dependencies {
 tasks.named('test') {
 	useJUnitPlatform()
 }
+
+// --- Packaging: one jar with the Angular app inside (TODO.md, task 14) ---------------------------------------
+def frontendDir = file('../frontend')
+
+tasks.register('installFrontend', Exec) {
+	description = 'Installs the frontend packages (npm ci).'
+	workingDir = frontendDir
+	commandLine 'npm', 'ci', '--no-audit', '--no-fund'
+	inputs.file(new File(frontendDir, 'package-lock.json'))
+	outputs.dir(new File(frontendDir, 'node_modules'))
+}
+
+tasks.register('buildFrontend', Exec) {
+	description = 'Builds the Angular app for production.'
+	dependsOn 'installFrontend'
+	workingDir = frontendDir
+	commandLine 'npx', 'ng', 'build', '--configuration', 'production'
+	inputs.dir(new File(frontendDir, 'src'))
+	inputs.files(new File(frontendDir, 'angular.json'), new File(frontendDir, 'package-lock.json'))
+	outputs.dir(new File(frontendDir, 'dist/frontend/browser'))
+}
+
+tasks.named('bootJar') {
+	description = 'Builds build/libs/huayuan.jar: the backend with the Angular app inside, served from /.'
+	dependsOn 'buildFrontend'
+	from(new File(frontendDir, 'dist/frontend/browser')) {
+		into 'BOOT-INF/classes/static'
+	}
+	archiveFileName = 'huayuan.jar'
+}

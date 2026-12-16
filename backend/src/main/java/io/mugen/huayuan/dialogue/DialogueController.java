@@ -11,8 +11,9 @@ import io.mugen.huayuan.common.Dictionary;
 import io.mugen.huayuan.common.TimeService;
 import io.mugen.huayuan.content.ContentService;
 import io.mugen.huayuan.content.Views.LineView;
+import io.mugen.huayuan.progress.ProgressService;
 
-/** A unit's conversation: open at any time. Listening and the quiz are recorded but never change progress. */
+/** A unit's conversation and its test. Passing the test (huayuan.quiz-pass-percent) opens the next unit. */
 @RestController
 @RequestMapping("/api/dialogues")
 public class DialogueController {
@@ -33,15 +34,19 @@ public class DialogueController {
     public record QuizRequest(List<Integer> answers) {
     }
 
-    public record QuizResult(int score, int total, List<Integer> correctAnswers) {
+    public record QuizResult(int score, int total, List<Integer> correctAnswers, boolean passed, int passScore,
+                             Integer unlockedUnitId) {
     }
 
     private final JdbcClient jdbc;
     private final ContentService content;
     private final Dictionary dictionary;
     private final TimeService time;
+    private final ProgressService progress;
 
-    public DialogueController(JdbcClient jdbc, ContentService content, Dictionary dictionary, TimeService time) {
+    public DialogueController(JdbcClient jdbc, ContentService content, Dictionary dictionary, TimeService time,
+                              ProgressService progress) {
+        this.progress = progress;
         this.jdbc = jdbc;
         this.content = content;
         this.dictionary = dictionary;
@@ -58,6 +63,7 @@ public class DialogueController {
                 from dialogue d join unit u on u.id = d.unit_id where d.id = ?""")
                 .param(id).query(Row.class).optional()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No dialogue " + id));
+        progress.requireUnlocked(row.unitId());
         return row;
     }
 
@@ -91,10 +97,10 @@ public class DialogueController {
                 .update();
     }
 
-    /** Scores the quiz. The score is stored but never blocks anything. */
+    /** Scores the test. A pass opens the next unit, and moves the path on if this unit's cards are done. */
     @PostMapping("/{id}/quiz")
     public QuizResult quiz(@PathVariable int id, @RequestBody QuizRequest request) {
-        row(id);
+        Row d = row(id);
         List<Integer> correct = jdbc.sql("""
                 select answer_index from dialogue_question where dialogue_id = ? order by position""")
                 .param(id).query(Integer.class).list();
@@ -106,6 +112,9 @@ public class DialogueController {
         }
         jdbc.sql("insert into quiz_attempt (dialogue_id, score, total, taken_at) values (?, ?, ?, ?)")
                 .params(id, score, correct.size(), time.now()).update();
-        return new QuizResult(score, correct.size(), correct);
+        boolean passed = score >= progress.passScore(correct.size());
+        progress.update();
+        Integer unlocked = passed ? progress.nextUnit(d.unitId()).orElse(null) : null;
+        return new QuizResult(score, correct.size(), correct, passed, progress.passScore(correct.size()), unlocked);
     }
 }

@@ -151,22 +151,9 @@ public class ContentImporter implements ApplicationRunner {
         }
     }
 
-    /** A learner who had finished every unit moves on to the first new unit. */
+    /** A learner who had finished every unit now waits for the test of their last unit, which opens the new ones. */
     private void resumeAfterNewUnits() {
-        record P(int currentUnitId, String currentStep) {
-        }
-        P p = jdbc.sql("select current_unit_id, current_step from learning_progress where id = 1")
-                .query(P.class).single();
-        if (!p.currentStep().equals("DONE")) {
-            return;
-        }
-        jdbc.sql("""
-                select id from unit where position > (select position from unit where id = ?)
-                order by position limit 1""")
-                .param(p.currentUnitId()).query(Integer.class).optional()
-                .ifPresent(next -> jdbc.sql("""
-                        update learning_progress set current_unit_id = ?, current_step = ?, intro_seen = false
-                        where id = 1""").params(next, firstStep(next)).update());
+        jdbc.sql("update learning_progress set current_step = 'QUIZ' where id = 1 and current_step = 'DONE'").update();
     }
 
     private int count(String sql, Object... params) {

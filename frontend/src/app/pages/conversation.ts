@@ -1,3 +1,4 @@
+import { lockMessage } from '../shared/labels';
 import { Component, OnDestroy, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api, Dialogue, QuizResult, Token } from '../core/api';
@@ -59,9 +60,9 @@ import { Speech } from '../core/speech';
           </div>
         }
 
-        <section class="panel quiz">
-          <h2>Did you understand?</h2>
-          <p class="muted small">A quick comprehension check. Your score is saved for you, and never blocks anything. Retake it whenever you like.</p>
+        <section class="panel quiz" id="test">
+          <h2>Conversation test</h2>
+          <p class="muted small">Get {{ passScore(d.questions.length) }} of {{ d.questions.length }} right to open the next unit. Retake it as often as you like: listen again first if you're unsure.</p>
           @for (q of d.questions; track q.position; let qi = $index) {
             <div class="q">
               <div class="qtext">{{ qi + 1 }}. {{ q.question }}</div>
@@ -78,7 +79,15 @@ import { Speech } from '../core/speech';
           }
           <div class="row">
             @if (result(); as r) {
-              <div class="score">{{ r.score }} / {{ r.total }} {{ r.score === r.total ? '🎉' : '' }}</div>
+              <div class="score" [class.pass]="r.passed">{{ r.score }} / {{ r.total }} {{ r.score === r.total ? '🎉' : '' }}</div>
+              <div class="verdict">
+                @if (r.passed) {
+                  <strong>Passed!</strong>
+                  @if (r.unlockedUnitId !== null) { <span class="muted"> Unit {{ r.unlockedUnitId }} is open.</span> }
+                } @else {
+                  <strong>Not yet.</strong> <span class="muted">You need {{ r.passScore }}. Listen again, then retake it.</span>
+                }
+              </div>
               <button class="btn" (click)="retake()">Retake</button>
               <span class="spacer"></span>
               <a class="btn jade" [routerLink]="['/practice', d.id]">Practise these lines →</a>
@@ -89,8 +98,11 @@ import { Speech } from '../core/speech';
           </div>
         </section>
       </div>
-    } @else if (error()) {
-      <div class="page narrow"><div class="panel"><h2>Conversation not found</h2><a routerLink="/path" class="btn">Back to the path</a></div></div>
+    } @else if (error(); as e) {
+      <div class="page narrow"><div class="panel">
+        @if (e === 'missing') { <h2>Conversation not found</h2> } @else { <h2>🔒 Locked</h2><p class="muted">{{ e }}</p> }
+        <a routerLink="/path" class="btn">Back to the path</a>
+      </div></div>
     }`,
   styles: `
     .narrow { max-width: 760px; }
@@ -103,19 +115,21 @@ import { Speech } from '../core/speech';
     .msg { max-width: 82%; align-self: flex-start; }
     .msg.b { align-self: flex-end; text-align: right; }
     .who { font-size: .75rem; color: var(--ink-3); margin: 0 12px 3px; }
-    .bubble { background: var(--card); border: 1px solid var(--line); border-radius: 18px 18px 18px 4px; padding: 12px 16px;
+    .bubble { background: var(--bubble-a); border: 1px solid var(--bubble-a-line); border-radius: 18px 18px 18px 4px; padding: 12px 16px;
               cursor: pointer; box-shadow: var(--shadow); transition: transform .15s, border-color .15s; text-align: left; }
-    .b .bubble { background: var(--jade-soft); border-color: #c4e2d9; border-radius: 18px 18px 4px 18px; }
-    .active .bubble { border-color: var(--red); transform: scale(1.02); box-shadow: 0 0 0 4px var(--red-soft); }
+    .b .bubble { background: var(--bubble-b); border-color: var(--bubble-b-line); border-radius: 18px 18px 4px 18px; }
+    .active .bubble { border-color: var(--bubble-active); transform: scale(1.02); box-shadow: 0 0 0 4px var(--bubble-glow); }
     .hanzi { font-size: 1.5rem; line-height: 1.5; }
     .tok { border-radius: 4px; padding: 0 1px; }
     .tok:hover { background: var(--gold-soft); }
-    .tok.sel { background: var(--red); color: #fff; }
+    .tok.sel { background: var(--red); color: var(--on-accent); }
     .tr { color: var(--ink-2); margin-top: 2px; }
     .lookup { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); display: flex; gap: 14px; align-items: center;
               padding: 12px 18px; min-width: 340px; z-index: 20; border-color: var(--red); cursor: pointer; }
     .big { font-size: 1.8rem; }
     .quiz h2 { margin-bottom: 4px; }
+    .score.pass { color: var(--jade); }
+    .verdict { flex: 1 1 200px; }
     .q { margin: 18px 0; }
     .qtext { font-weight: 600; margin-bottom: 8px; }
     .choices { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -132,7 +146,7 @@ export class Conversation implements OnDestroy {
   private readonly speech = inject(Speech);
   readonly id = input.required<string>();
   readonly dialogue = signal<Dialogue | null>(null);
-  readonly error = signal(false);
+  readonly error = signal<string | null>(null);
   readonly showPinyin = signal(false);
   readonly showTranslation = signal(false);
   readonly activeLine = signal<number | null>(null);
@@ -145,7 +159,7 @@ export class Conversation implements OnDestroy {
   constructor() {
     effect(() => {
       const id = Number(this.id());
-      this.api.dialogue(id).then(d => this.dialogue.set(d), () => this.error.set(true));
+      this.api.dialogue(id).then(d => this.dialogue.set(d), e => this.error.set(lockMessage(e)));
     });
   }
 
@@ -203,6 +217,9 @@ export class Conversation implements OnDestroy {
     const d = this.dialogue()!;
     this.result.set(await this.api.quiz(d.id, d.questions.map((_, i) => this.answers()[i] ?? -1)));
   }
+
+  /** Mirrors huayuan.quiz-pass-percent (75 %); the server decides. */
+  passScore(total: number) { return Math.ceil(total * 0.75); }
 
   retake() { this.result.set(null); this.answers.set([]); }
 

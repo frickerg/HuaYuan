@@ -212,14 +212,16 @@ const PROMPTS: Record<string, string> = {
               <div class="zh big-seal">{{ unitCompleted() !== null ? '棒' : '好' }}</div>
               @if (unitCompleted() !== null) {
                 <h1>Unit {{ unitCompleted() }} complete!</h1>
-                <p>It's now in your library: its introduction, words, grammar and conversation stay open any time.</p>
+                <p>It's now in your library. Pass its conversation test to open the next unit.</p>
               } @else {
                 <h1>{{ practiceId() ? 'Practice done' : 'Session done' }}</h1>
               }
               <p class="muted">{{ n.message }}</p>
               <p class="muted small">{{ done() }} cards this session · {{ n.counts.reviewedToday }} reviews today</p>
               <div class="row centered">
-                @if (unitDialogue(); as d) { <a class="btn jade big" [routerLink]="['/conversation', d]">▶ Listen to the unit's conversation</a> }
+                @if (n.dialogueId ?? unitDialogue(); as d) {
+                  <a class="btn primary big" [routerLink]="['/conversation', d]" fragment="test">▶ Conversation & test</a>
+                }
                 <a routerLink="/" class="btn">Back to today</a>
                 <a routerLink="/library" class="btn ghost">Library</a>
               </div>
@@ -243,8 +245,8 @@ const PROMPTS: Record<string, string> = {
     .english { font-size: 1.6rem; font-weight: 600; text-align: center; }
     .say { text-align: center; color: var(--ink-3); font-size: .95rem; }
     .listen-big { display: flex; justify-content: center; align-items: center; gap: 12px; }
-    .huge { width: 96px; height: 96px; font-size: 30px; background: var(--red); color: #fff; }
-    .huge:hover { background: #a93222; }
+    .huge { width: 96px; height: 96px; font-size: 30px; background: var(--red); color: var(--on-accent); }
+    .huge:hover { background: var(--red-strong); }
     .tone-pick { display: flex; justify-content: center; gap: 28px; flex-wrap: wrap; }
     .syl { text-align: center; }
     .tone-buttons { display: flex; gap: 6px; margin-top: 6px; }
@@ -286,7 +288,7 @@ const PROMPTS: Record<string, string> = {
              padding: 10px 18px; border-radius: 999px; z-index: 30; font-weight: 600; animation: rise .2s; }
     .done { padding: 48px 32px; }
     .big-seal { display: inline-grid; place-items: center; width: 96px; height: 96px; border-radius: 22px; background: var(--red);
-                color: #fff; font-size: 56px; font-family: var(--zh-serif); transform: rotate(-5deg); margin-bottom: 18px; }`,
+                color: var(--on-accent); font-size: 56px; font-family: var(--zh-serif); transform: rotate(-5deg); margin-bottom: 18px; }`,
 })
 export class Session implements OnDestroy {
   private readonly api = inject(Api);

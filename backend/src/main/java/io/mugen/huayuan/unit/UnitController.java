@@ -16,10 +16,11 @@ import io.mugen.huayuan.progress.ProgressService.UnitState;
 public class UnitController {
 
     public record PathUnit(int id, int position, String title, UnitState state, String currentStep,
-                           int introduced, int total, int wordCount, Integer dialogueId) {
+                           int introduced, int total, int wordCount, Integer dialogueId, boolean quizPassed) {
     }
 
-    public record UnitDetail(UnitIntro unit, UnitState state, String currentStep, List<WordView> words,
+    public record UnitDetail(UnitIntro unit, UnitState state, String currentStep, boolean quizPassed,
+                             List<WordView> words,
                              List<ToneView> tones, List<GrammarPointView> grammar, Integer dialogueId,
                              String dialogueTitle) {
     }
@@ -47,19 +48,21 @@ public class UnitController {
             String step = state == UnitState.CURRENT ? p.currentStep() : null;
             int[] done = step == null ? new int[] {0, 0} : progress.stepProgress(u.id(), step);
             return new PathUnit(u.id(), u.position(), u.title(), state, step, done[0], done[1],
-                    content.wordCount(u.id()), dialogueId(u.id()).orElse(null));
+                    content.wordCount(u.id()), dialogueId(u.id()).orElse(null), progress.quizPassed(u.id()));
         }).toList();
     }
 
     @GetMapping("/units/{id}")
     public UnitDetail unit(@PathVariable int id) {
         UnitIntro intro = content.unitIntro(id);
+        progress.requireUnlocked(id);
         UnitState state = progress.state(id);
         List<GrammarPointView> grammar = content.grammarPoints(id);
         Integer dialogueId = dialogueId(id).orElse(null);
         String title = dialogueId == null ? null
                 : jdbc.sql("select title from dialogue where id = ?").param(dialogueId).query(String.class).single();
         return new UnitDetail(intro, state, state == UnitState.CURRENT ? progress.get().currentStep() : null,
+                progress.quizPassed(id),
                 content.words(id), content.tones(id), grammar, dialogueId, title);
     }
 

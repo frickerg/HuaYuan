@@ -8,6 +8,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import io.mugen.huayuan.common.HuaYuanProperties;
 import io.mugen.huayuan.common.TimeService;
 import io.mugen.huayuan.content.ContentImporter;
 
@@ -15,13 +19,15 @@ import io.mugen.huayuan.content.ContentImporter;
  * The learning path. Steps: TONES (unit 0), VOCABULARY, GRAMMAR; DONE when the last unit is complete.
  * A step ends when all its recognition cards have been introduced (shown once), not mastered.
  * A unit is complete when its last step ends.
- * Every unit can be browsed at any time (introduction, words, grammar, conversation, quiz, practice): browsing
- * ahead never changes progress, which moves only through the main review queue.
+ * Locks: the first unit is open. Every other unit opens when the previous unit's conversation test is passed
+ * (huayuan.quiz-pass-percent), or, for a unit without a conversation (unit 0), when the previous unit is complete.
+ * A unit whose cards are all introduced but whose test isn't passed yet waits in step QUIZ: reviews continue,
+ * no new cards come, and passing the test moves the path on. A locked unit can't be opened at all.
  */
 @Service
 public class ProgressService {
 
-    public enum UnitState { UPCOMING, CURRENT, COMPLETE }
+    public enum UnitState { LOCKED, OPEN, CURRENT, COMPLETE }
 
     public record Progress(int currentUnitId, String currentStep, boolean introSeen, int dayOffset) {
     }
@@ -29,8 +35,10 @@ public class ProgressService {
     private final JdbcClient jdbc;
     private final TimeService time;
     private final ContentImporter importer;
+    private final HuaYuanProperties props;
 
-    public ProgressService(JdbcClient jdbc, TimeService time, ContentImporter importer) {
+    public ProgressService(JdbcClient jdbc, TimeService time, ContentImporter importer, HuaYuanProperties props) {
+        this.props = props;
         this.jdbc = jdbc;
         this.time = time;
         this.importer = importer;
@@ -45,7 +53,60 @@ public class ProgressService {
         if (isComplete(unitId)) {
             return UnitState.COMPLETE;
         }
-        return get().currentUnitId() == unitId ? UnitState.CURRENT : UnitState.UPCOMING;
+        if (get().currentUnitId() == unitId) {
+            return UnitState.CURRENT;
+        }
+        return isUnlocked(unitId) ? UnitState.OPEN : UnitState.LOCKED;
+    }
+
+    public boolean isUnlocked(int unitId) {
+        Optional<Integer> previous = jdbc.sql("select id from unit where position < "
+                        + "(select position from unit where id = ?) order by position desc limit 1")
+                .param(unitId).query(Integer.class).optional();
+        if (previous.isEmpty()) {
+            return true;
+        }
+        return dialogueOf(previous.get()).isPresent() ? quizPassed(previous.get()) : isComplete(previous.get());
+    }
+
+    /** Throws 403 when the unit is locked. */
+    public void requireUnlocked(int unitId) {
+        if (!isUnlocked(unitId)) {
+            int position = jdbc.sql("select position from unit where id = ?").param(unitId).query(Integer.class)
+                    .single();
+            int previous = jdbc.sql("select id from unit where position < ? order by position desc limit 1")
+                    .param(position).query(Integer.class).single();
+            String how = dialogueOf(previous).isPresent()
+                    ? "pass the conversation test of unit " + (position - 1)
+                    : "finish unit " + (position - 1);
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Unit " + position + " is locked: " + how
+                    + " to open it.");
+        }
+    }
+
+    public boolean quizPassed(int unitId) {
+        return dialogueOf(unitId).map(d -> jdbc.sql("select count(*) from quiz_attempt "
+                        + "where dialogue_id = ? and score * 100 >= total * ?")
+                .params(d, props.quizPassPercent()).query(Integer.class).single() > 0).orElse(false);
+    }
+
+    /** Correct answers needed to pass a test of this many questions. */
+    public int passScore(int total) {
+        return (total * props.quizPassPercent() + 99) / 100;
+    }
+
+    public Optional<Integer> dialogueOf(int unitId) {
+        return jdbc.sql("select id from dialogue where unit_id = ?").param(unitId).query(Integer.class).optional();
+    }
+
+    public Optional<Integer> dialogueUnit(int dialogueId) {
+        return jdbc.sql("select unit_id from dialogue where id = ?").param(dialogueId).query(Integer.class)
+                .optional();
+    }
+
+    public Optional<Integer> nextUnit(int unitId) {
+        return jdbc.sql("select id from unit where position > (select position from unit where id = ?) "
+                + "order by position limit 1").param(unitId).query(Integer.class).optional();
     }
 
     public boolean isComplete(int unitId) {
@@ -95,6 +156,15 @@ public class ProgressService {
             if (p.currentStep().equals("DONE")) {
                 break;
             }
+            if (p.currentStep().equals("QUIZ")) {
+                Optional<Integer> next = nextUnit(p.currentUnitId());
+                if (next.isPresent() && isUnlocked(next.get())) {
+                    moveTo(next.get());
+                    events.add("UNIT_UNLOCKED:" + next.get());
+                    continue;
+                }
+                break;
+            }
             int[] done = stepProgress(p.currentUnitId(), p.currentStep());
             if (done[0] < done[1]) {
                 break;
@@ -129,14 +199,19 @@ public class ProgressService {
     private void complete(int unitId) {
         jdbc.sql("insert into unit_completion (unit_id, completed_at) values (?, ?)").params(unitId, time.now())
                 .update();
-        Optional<Integer> next = jdbc.sql("select id from unit where position > (select position from unit "
-                + "where id = ?) order by position limit 1").param(unitId).query(Integer.class).optional();
-        if (next.isPresent()) {
-            jdbc.sql("update learning_progress set current_unit_id = ?, current_step = ?, intro_seen = false "
-                    + "where id = 1").params(next.get(), importer.firstStep(next.get())).update();
-        } else {
+        Optional<Integer> next = nextUnit(unitId);
+        if (next.isEmpty()) {
             setStep(unitId, "DONE");
+        } else if (isUnlocked(next.get())) {
+            moveTo(next.get());
+        } else {
+            setStep(unitId, "QUIZ");
         }
+    }
+
+    private void moveTo(int unitId) {
+        jdbc.sql("update learning_progress set current_unit_id = ?, current_step = ?, intro_seen = false where id = 1")
+                .params(unitId, importer.firstStep(unitId)).update();
     }
 
     public Set<String> stepTypes(String step) {
