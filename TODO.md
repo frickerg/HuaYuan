@@ -98,7 +98,9 @@ This section explains the design, so that later changes don't break it by accide
 Starting point: the tutorial in `TUTORIAL.md` is finished. The following already exist and work:
 - a `word` feature: entity, repository, service, controller, `GET/POST/DELETE /api/words`, errors returned as `ProblemDetail`;
 - Flyway migrations `V1` (the `word` table) and `V2` (10 seed words), on H2;
-- in Angular: list, detail and form pages for words, the dev proxy, and an error interceptor.
+- in Angular: list, detail and form pages for words, the dev proxy, and an error interceptor;
+- DevExtreme: the word list is a `dx-data-grid` fed by a `CustomStore`, and the form uses `dx-text-box` editors;
+- Playwright: `e2e/` with a mocked-API test of deleting a word (`npm run e2e`).
 
 Build on this code; don't recreate it.
 

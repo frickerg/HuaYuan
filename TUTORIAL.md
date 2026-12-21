@@ -1,6 +1,6 @@
 # Spring Boot + Angular tutorial
 
-A hands-on refresher of the core concepts of Spring Boot and modern Angular, for a developer with a TypeScript and React background. Each core concept is explained where you first meet it, in a **Core concept** section, with React or TypeScript comparisons where they help. Over 10 chapters you build a small vocabulary app: a REST API for Chinese words, and an Angular UI to list, search, view, add and delete them. That app is the foundation for HuaYuan, a spaced-repetition app for Chinese (see [TODO.md](TODO.md)).
+A hands-on refresher of the core concepts of Spring Boot and modern Angular, for a developer with a TypeScript and React background. Each core concept is explained where you first meet it, in a **Core concept** section, with React or TypeScript comparisons where they help. Over 10 chapters you build a small vocabulary app: a REST API for Chinese words, and an Angular UI to list, search, view, add and delete them. Two shorter chapters then swap in a component library and add end-to-end tests. That app is the foundation for HuaYuan, a spaced-repetition app for Chinese (see [TODO.md](TODO.md)).
 
 **How to use this guide**
 
@@ -33,6 +33,8 @@ cd frontend && npm test
 | | 9. Forms | typed reactive forms, validation, server errors, guards |
 | | 10. Testing | Vitest, `TestBed`, `HttpTestingController` |
 | | 11. Interview prep | a checklist and a game plan for a timed task |
+| Going further | 12. DevExtreme | wrapper components, `CustomStore`, `ControlValueAccessor` |
+| | 13. Playwright | e2e tests, locators, auto-waiting, mocking the API (you write the test) |
 
 ## The big picture
 
@@ -1997,4 +1999,335 @@ When everything works, you have:
 - a layered Spring Boot API with validation, `ProblemDetail` errors, JPA, Flyway and tests at three levels;
 - an Angular app with standalone components, signals, lazy routes, a typed form, a guard, an interceptor and tests.
 
-That's the foundation for HuaYuan. The next steps are in [TODO.md](TODO.md).
+That's the foundation for HuaYuan. Chapters 12 and 13 go further, with a component library and end-to-end tests; after them, the next steps are in [TODO.md](TODO.md).
+
+---
+
+# Part 3: Going further
+
+Two shorter chapters on things that come up in real codebases and interview tasks: a commercial component library, and end-to-end tests in a real browser.
+
+## Chapter 12: A component library with DevExtreme
+
+Many business apps don't hand-build tables and inputs: they use a component library, and DevExtreme is a common one in enterprise Angular codebases. In this chapter the word list becomes a DevExtreme **data grid**, and the form inputs become DevExtreme **text boxes**. The point isn't to memorise DevExtreme's API (the docs are open during an interview); it's to understand how a third-party widget plugs into Angular.
+
+### Core concept: wrapper components and their configuration
+
+DevExtreme's widgets are written in plain TypeScript, independent of any framework. `devextreme-angular` wraps each one in an Angular component (`<dx-data-grid>`, `<dx-text-box>`, `<dx-button>`). You configure them in three ways:
+
+- **Inputs** for simple options: `[dataSource]="store"`, `keyExpr="id"`, `[showBorders]="true"`.
+- **Nested configuration components** for options that are objects or lists:
+  - `dxo-*` (*o* for *option*) is one object, such as `<dxo-editing [allowDeleting]="true" />` for the grid's `editing` option;
+  - `dxi-*` (*i* for *item*) is one item of a list, such as one `<dxi-column dataField="hanzi" />` per column.
+  - These tags render nothing; they're a readable way to write the big options object, like JSX props on a React component that are themselves objects.
+- **Events** are outputs named after the widget's callbacks: `(onRowRemoved)="..."`, `(onValueChanged)="..."`.
+
+Three more pieces you'll use:
+
+- **`*dxTemplate`** lets you put Angular markup inside a widget, for example a `routerLink` in a grid cell. It's like passing a render function as a prop in React.
+- **`viewChild(DxDataGridComponent)`** gets the wrapper component, and its `.instance` is the underlying widget, with imperative methods such as `refresh()`. Same idea as a React `ref`.
+- **Licensing:** DevExtreme is commercial. Without a licence key it works fully but shows an evaluation banner and a console warning, which is fine for learning.
+
+### Core concept: data sources and stores
+
+You can give the grid a plain array. More often you give it a **store**, an object that knows how to load and change data. A **`CustomStore`** is a store whose operations you write yourself:
+
+```ts
+new CustomStore<Word, number>({
+  key: 'id',
+  load: () => lastValueFrom(wordService.getAll()),       // must return a Promise (or an array)
+  remove: (key) => lastValueFrom(wordService.delete(key)),
+});
+```
+
+When the user deletes a row, the grid calls `remove(key)` and reloads. The grid owns the "when", your store owns the "how".
+
+**Observables vs Promises:** DevExtreme expects Promises, while `HttpClient` returns Observables. `lastValueFrom(obs$)` converts one into the other: it subscribes, and resolves with the last value when the Observable completes. `HttpClient` Observables emit once and complete, so that's exactly right. (`firstValueFrom` resolves on the first value instead and unsubscribes; for a single HTTP call the two behave the same.)
+
+**Client-side vs remote operations:** by default the grid loads everything, then sorts, filters and pages in the browser. With `remoteOperations`, it passes the sort, filter and page to `load(loadOptions)` instead, and the server does the work. That's the choice you'd make for the 500 HSK words with server paging (TODO task 3).
+
+### Core concept: `ControlValueAccessor`
+
+How can `formControlName="hanzi"` work on a `<dx-text-box>`, when Angular doesn't know that component? Through **`ControlValueAccessor`**, the interface that connects any component to Angular forms. It has four methods:
+
+- `writeValue(value)`: the form sets the component's value;
+- `registerOnChange(fn)`: the component calls `fn(newValue)` when the user changes it;
+- `registerOnTouched(fn)`: the component calls `fn()` when the user leaves it;
+- `setDisabledState(disabled)`, optional.
+
+A component that implements it and registers itself under the `NG_VALUE_ACCESSOR` token works with `formControlName`, `[formControl]` and `ngModel`, like a native `<input>`. DevExtreme's editors do this, so your typed form and its validators stay exactly as they are. Writing your own `ControlValueAccessor`, for example a star-rating input, is a classic interview question.
+
+### Steps
+
+1. Install the packages, in `frontend/`:
+
+   ```bash
+   npm install devextreme devextreme-angular
+   ```
+
+2. Add the theme. In `angular.json`, put the DevExtreme stylesheet **before** your own styles, so yours can override it:
+
+   ```json
+   "styles": [
+     "node_modules/devextreme/dist/css/dx.light.css",
+     "src/styles.css"
+   ]
+   ```
+
+   In `src/index.html`, add the class DevExtreme uses for its base styles: `<body class="dx-viewport">`.
+
+3. Replace `src/app/words/word-list.ts`:
+
+   ```ts
+   import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
+   import { RouterLink } from '@angular/router';
+   import { DxDataGridComponent, DxDataGridModule, DxTextBoxModule } from 'devextreme-angular';
+   import CustomStore from 'devextreme/data/custom_store';
+   import { lastValueFrom } from 'rxjs';
+   import { Word } from './word';
+   import { WordService } from './word.service';
+
+   @Component({
+     selector: 'app-word-list',
+     imports: [DxDataGridModule, DxTextBoxModule, RouterLink],
+     changeDetection: ChangeDetectionStrategy.OnPush,
+     template: `
+       <dx-text-box
+         mode="search"
+         placeholder="Search"
+         valueChangeEvent="input"
+         [value]="query()"
+         (onValueChanged)="onSearch($event.value)"
+       />
+
+       <dx-data-grid [dataSource]="store" [showBorders]="true" noDataText="No words found.">
+         <dxi-column dataField="hanzi" caption="Hanzi" cellTemplate="hanziCell" />
+         <dxi-column dataField="pinyin" caption="Pinyin" />
+         <dxi-column dataField="meaning" caption="Meaning" />
+
+         <dxo-editing mode="row" [allowDeleting]="true" />
+         <dxo-summary>
+           <dxi-total-item column="hanzi" summaryType="count" displayFormat="{0} words" />
+         </dxo-summary>
+
+         <div *dxTemplate="let cell of 'hanziCell'">
+           <a [routerLink]="['/words', cell.data.id]" class="hanzi">{{ cell.value }}</a>
+         </div>
+       </dx-data-grid>
+     `,
+     styles: `
+       dx-text-box { max-width: 20rem; margin-bottom: 1rem; }
+       .hanzi { font-size: 1.5rem; }
+     `,
+   })
+   export class WordList {
+     private readonly wordService = inject(WordService);
+     private readonly grid = viewChild.required(DxDataGridComponent);
+
+     protected readonly query = signal('');
+
+     protected readonly store = new CustomStore<Word, number>({
+       key: 'id',
+       load: () => lastValueFrom(this.wordService.getAll(this.query())),
+       remove: (id) => lastValueFrom(this.wordService.delete(id)),
+     });
+
+     protected onSearch(value: string): void {
+       this.query.set(value);
+       this.grid().instance.refresh(); // calls store.load() again
+     }
+   }
+   ```
+
+   Compare it with the chapter 7 version: `ngOnInit`, the `words` signal, `count` and `remove()` are gone. The grid decides when to load and delete; the store says how. The search box stays outside the grid because searching happens on the server (the grid's own `searchPanel` would filter in the browser).
+
+   `WordCard` isn't used by the list any more. Keep it and its test: it's still a good example of a presentational component.
+
+4. Switch the form to DevExtreme editors. In `word-form.ts`, add `DxTextBoxModule` and `DxButtonModule` (from `devextreme-angular`) to `imports`, and replace the three labels and the button:
+
+   ```html
+   <dx-text-box formControlName="hanzi" label="Hanzi" labelMode="floating" />
+   <dx-text-box formControlName="pinyin" label="Pinyin" labelMode="floating" />
+   <dx-text-box formControlName="meaning" label="Meaning" labelMode="floating" />
+   ...
+   <dx-button text="Save" type="default" [useSubmitBehavior]="true" [disabled]="form.invalid" />
+   ```
+
+   Nothing in the class changes: the form group, the validators and the guard keep working, thanks to `ControlValueAccessor`.
+
+5. Your chapter 10 `WordList` test (the exercise) now fails, because there are no cards any more. Delete it: rendering a full data grid in jsdom is slow and brittle, and the next chapter tests the list in a real browser instead.
+
+### Check
+
+- `/words` shows a grid with the 10 words and "10 words" at the bottom; clicking a column header sorts it.
+- Typing "tea" in the search box sends `GET /api/words?q=tea` (network tab) and the grid shows only 茶.
+- Clicking 茶 opens its detail page.
+- "Delete" on a row asks for confirmation, sends a `DELETE`, and the row disappears.
+- The form looks different but behaves as before: Save stays disabled until the three fields are filled, and the 409 still shows.
+- `npm run build`: the DevExtreme JavaScript is in the lazy chunks of `word-list` and `word-form`, not in the initial bundle. The theme stylesheet is global, so it is in the initial bundle and will probably exceed the `initial` budget: raise `maximumWarning` in `angular.json` and note why.
+
+### Quiz 12
+
+1. What's the difference between `dxo-*` and `dxi-*` tags? Why use them instead of one big options object in the class?
+2. Why does `CustomStore` need `lastValueFrom`? What would go wrong with an Observable that never completes, such as a WebSocket stream?
+3. What does `ControlValueAccessor` do? List its methods, and explain how Angular finds the implementation for a given element.
+4. The search calls the server on every keystroke. How would you debounce it? Give two ways: one with RxJS, one with a DevExtreme option.
+5. Client-side vs remote operations: when does each make sense? What would `load(loadOptions)` have to send to the server for remote paging?
+6. What does the lazy route protect you from when you add a heavy library like this? What would you check before adding a component library to a project?
+
+---
+
+## Chapter 13: End-to-end testing with Playwright
+
+This chapter is different: you get the setup and the concepts, then a precise spec for one test to write yourself. A solution is at the end, folded away; try without it first.
+
+### Core concept: where end-to-end tests fit
+
+Your Vitest tests render one component in jsdom, a fake DOM with no layout, no real events and no real network. **End-to-end (e2e) tests** drive a real browser through the real app, the way a user does. They catch what unit tests can't: routing, the proxy, a third-party widget that renders differently than you thought, CSS that hides a button. They are slower and harder to debug, so you write few of them, for the flows that matter most. That's the **testing pyramid**: many unit tests, some integration tests, a few e2e tests.
+
+Playwright is the standard tool for this now (Cypress is the main alternative). Its key ideas:
+
+- **Locators** find elements the way a user does, by role and accessible name, rather than by CSS class: `page.getByRole('button', { name: 'Save' })`, `page.getByPlaceholder('Search')`, `page.getByText('茶')`. Classes like `.dx-data-row` belong to the library and can change in any update; roles and labels are part of what the user sees. Use `locator.filter({ hasText: '茶' })` to narrow a list down.
+- **Auto-waiting:** every action (`click`, `fill`) waits until the element is visible, enabled and stable, and every web-first assertion (`await expect(locator).toHaveCount(2)`) retries until it passes or times out. You almost never need `waitForTimeout`; if you do, something is wrong.
+- **Isolation:** each test gets a fresh **browser context**, a clean profile with no cookies or storage, so tests don't leak into each other.
+- **Network control:** `page.route('**/api/words*', route => route.fulfill({ json: [...] }))` intercepts a request in the browser and answers it, so the test doesn't need the backend. `page.waitForRequest(...)` lets you assert that a request was really sent.
+
+**Mocked API or real backend?** With `page.route`, the test is fast, needs no database and controls the data exactly, but it doesn't prove the frontend and backend agree. Against the real backend, it proves the whole stack works, but you have to manage test data (seed it, and clean up what tests create). Many teams do both: mostly mocked e2e tests, plus a few full-stack "smoke" tests.
+
+### Setup
+
+1. In `frontend/`:
+
+   ```bash
+   npm init playwright@latest
+   ```
+
+   Answer: TypeScript, tests in `e2e`, no GitHub Actions workflow, and yes to installing the browsers. It creates `playwright.config.ts` and an example test in `e2e/`, which you can delete.
+
+2. In `playwright.config.ts`, set the base URL and let Playwright start the dev server:
+
+   ```ts
+   use: {
+     baseURL: 'http://localhost:4200',
+     trace: 'on-first-retry',
+   },
+   webServer: {
+     command: 'npm start',
+     url: 'http://localhost:4200',
+     reuseExistingServer: !process.env.CI,
+   },
+   ```
+
+   To keep things fast while you work, comment out the `firefox` and `webkit` projects and keep `chromium`.
+
+3. Add a script to `package.json`: `"e2e": "playwright test"`. The unit tests only look in `src/`, so Vitest won't pick up the `e2e/` folder.
+
+Useful commands:
+
+```bash
+npx playwright test --ui           # watch mode with a timeline of every step
+npx playwright codegen localhost:4200   # click around, and it writes locators for you
+npx playwright show-report         # the HTML report, with traces of failed tests
+```
+
+### Your task: test deleting a word from the grid
+
+Write `e2e/word-list.spec.ts` with one test, **"deletes a word from the grid"**, against a **mocked API** (the backend doesn't need to run):
+
+1. **Arrange:** mock `GET /api/words` to return two words, 茶 (id 2, chá, tea) and 水 (id 11, shuǐ, water). Mock `DELETE /api/words/2` to answer `204`. Any other request to `/api` should fail the test, so that a typo in a URL can't pass silently.
+2. **Act:** open `/words`, then click "Delete" in the row of 茶 and confirm in the DevExtreme dialog.
+3. **Assert:**
+   - before deleting, the grid shows two data rows;
+   - a `DELETE` request was sent to `/api/words/2`, and only that one;
+   - after deleting, the row of 茶 is gone, the row of 水 is still there, and the summary reads "1 words".
+
+Constraints:
+
+- Use role, text or placeholder locators. Avoid DevExtreme's CSS classes except where there's no alternative, and say in a comment why.
+- No `waitForTimeout`.
+- The grid reloads after a delete. Your mock must return the right data on that second `GET`, so it needs some state.
+
+Hints, if you're stuck:
+
+- Use `codegen` or the UI mode's locator picker to see what roles DevExtreme gives the grid, its rows, the Delete link and the dialog buttons.
+- Start `waitForRequest` **before** the click that triggers the request, then `await` it afterwards. Otherwise the request can happen before you start listening.
+- `route.request().method()` tells you whether a matched request is a `GET` or a `DELETE`.
+
+Bonus, if you have time:
+
+- **Search:** typing "tea" in the search box sends `GET /api/words?q=tea`. Assert on the query parameter with `new URL(request.url()).searchParams`.
+- **Unsaved changes guard:** on `/words/new`, type a hanzi and click "Words". The guard uses the browser's native `confirm()`: handle it with `page.once('dialog', d => d.dismiss())` and check you stay on the form, then accept it and check you've left.
+
+### Check
+
+```bash
+npm run e2e        # green, with the backend stopped
+```
+
+Then break the app on purpose to make sure the test can fail: in `word.service.ts`, change the delete URL to `/api/word/${id}`. The test must go red with a clear message. Undo the change.
+
+### Quiz 13
+
+1. Why prefer `getByRole` to CSS selectors? When is a `data-testid` the right choice?
+2. What is auto-waiting, and why does it make `waitForTimeout` an anti-pattern?
+3. Mocked API vs real backend in e2e tests: one advantage and one risk of each. How would you seed and clean up data for a full-stack test?
+4. Why must `waitForRequest` start before the click?
+5. A test passes locally and fails in CI once in ten runs. How do you investigate? What does the trace show you?
+6. Where does an e2e test sit in the testing pyramid, and which flows of HuaYuan would you cover with one?
+
+<details>
+<summary>A solution</summary>
+
+```ts
+import { expect, test } from '@playwright/test';
+
+type Word = { id: number; hanzi: string; pinyin: string; meaning: string };
+
+test('deletes a word from the grid', async ({ page }) => {
+  let words: Word[] = [
+    { id: 2, hanzi: '茶', pinyin: 'chá', meaning: 'tea' },
+    { id: 11, hanzi: '水', pinyin: 'shuǐ', meaning: 'water' },
+  ];
+  const unexpected: string[] = [];
+  let deleteCount = 0;
+
+  // Playwright tries routes in reverse order of registration, so this catch-all runs last.
+  await page.route('**/api/**', (route) => {
+    unexpected.push(`${route.request().method()} ${route.request().url()}`);
+    return route.abort();
+  });
+  await page.route('**/api/words', (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: words }) : route.fallback(),
+  );
+  await page.route('**/api/words/2', (route) => {
+    if (route.request().method() !== 'DELETE') return route.fallback();
+    deleteCount++;
+    words = words.filter((w) => w.id !== 2); // the grid's reload must see the change
+    return route.fulfill({ status: 204 });
+  });
+
+  await page.goto('/words');
+
+  // Filtering on the hanzi keeps only data rows, not the header or summary rows.
+  const dataRows = page.getByRole('row').filter({ hasText: /茶|水/ });
+  const teaRow = page.getByRole('row').filter({ hasText: '茶' });
+  await expect(dataRows).toHaveCount(2);
+
+  const deleteRequest = page.waitForRequest((r) => r.method() === 'DELETE');
+  // Check the role with codegen: depending on the version, DevExtreme renders the Delete
+  // action as a link or as a button.
+  await teaRow.getByRole('link', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Yes' }).click();
+
+  expect(new URL((await deleteRequest).url()).pathname).toBe('/api/words/2');
+  await expect(teaRow).toHaveCount(0);
+  await expect(dataRows).toHaveCount(1);
+  await expect(page.getByText('1 words')).toBeVisible();
+  expect(deleteCount).toBe(1);
+  expect(unexpected).toEqual([]);
+});
+```
+
+Things worth saying about it in an interview: the mock holds state, so the reload after the delete sees the change; the catch-all turns an unknown request into a failure instead of a hang; `waitForRequest` starts before the click; and every assertion on the page is a retrying `await expect(...)`, so there is no sleep anywhere.
+
+</details>
