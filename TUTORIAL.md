@@ -115,13 +115,42 @@ That "someone else" is the **Spring container**, also called the `ApplicationCon
 2. **creates** one instance of each. Those managed objects are called **beans**;
 3. looks at each constructor and **passes in** the beans it asks for, creating them in the right order.
 
+```
+Without DI                               With DI
+                                         ┌─ Spring container ───────────────┐
+HelloController                          │                                  │
+  └─ new GreetingService("Hello")        │  GreetingService (bean)          │
+     built inside: can't be swapped,     │        │ passed to the           │
+     every class builds its own copy     │        ▼ constructor             │
+                                         │  HelloController (bean)          │
+                                         └──────────────────────────────────┘
+```
+
 This is **Inversion of Control**: you don't call `new` and wire things together; the framework does, and your code receives ready-made objects. If you've used C# ASP.NET Core, it's the same idea as `builder.Services.AddScoped<...>()`, except Spring finds the classes through annotations instead of a registration list. In React terms, it's a little like Context: components get a value without creating it themselves.
 
 Things to remember:
-- **Stereotype annotations:** `@Component` is the generic one. `@Service`, `@Repository` and `@Controller`/`@RestController` do the same thing (and a bit more), and they also say what the class is for.
+- **Stereotype annotations:** `@Component` is the generic one. `@Service`, `@Repository` and `@Controller`/`@RestController` do the same thing (and a bit more), and they also say what the class is for. The table below compares them.
 - **Constructor injection** is the standard. When a class has exactly one constructor, Spring uses it automatically; `@Autowired` isn't needed. Fields can be `final`, and tests can call the constructor directly.
 - **`@Bean`:** for classes you didn't write and can't annotate (a third-party client, for example), write a method in a `@Configuration` class that builds the object. Spring registers what it returns as a bean.
 - **Scope:** by default each bean is a **singleton**: one instance shared by the whole app and by every request at the same time. Don't keep per-request data in a bean's fields, or two users will overwrite each other.
+
+```
+request from user A ──┐
+request from user B ──┼──► the one GreetingService instance (shared, so no per-user fields)
+request from user C ──┘
+```
+
+**The stereotype annotations compared.** All five make a class a bean that component scanning finds. They differ in what Spring adds on top:
+
+| Annotation | Put it on | What it adds to `@Component` | In this app |
+|---|---|---|---|
+| `@Component` | any class Spring should manage that fits no other role: a helper, a mapper, a scheduled job | nothing: it's the base the others are built on | not used |
+| `@Service` | business logic: the rules ("no duplicate words") | nothing in behaviour. It only documents the layer, for readers and for tools | `GreetingService`, `WordService` |
+| `@Repository` | a class that talks to the database itself | **exception translation**: database errors (`SQLException`, Hibernate exceptions) are rethrown as Spring's `DataAccessException` types, so callers don't depend on the database library | none needed: Spring Data creates `WordRepository` from the interface (chapter 4) and adds the translation itself |
+| `@Controller` | a web controller that returns **HTML pages** | Spring MVC registers its `@GetMapping`/`@PostMapping` methods as routes. A method's return value is the **name of a template** to render (`"words/list"`) | not used: this app has no server-rendered pages |
+| `@RestController` | a web controller for a **JSON API** | `@Controller` + `@ResponseBody`: the return value is the **response body**, turned into JSON by Jackson | `HelloController`, `WordController` |
+
+In code, each one is literally annotated with the one above it: open `@Service` in your IDE and you'll see `@Component` on it. That's why `@ComponentScan` finds all of them. Using `@Component` everywhere would still work, except for the `@Repository` and `@Controller` features, but the specific names tell the reader which layer a class belongs to.
 
 ### Core concept: auto-configuration
 
@@ -132,6 +161,13 @@ Things to remember:
 - `@EnableAutoConfiguration`: turn on Spring Boot's defaults.
 
 **Auto-configuration** is how Boot sets things up without your help. It's a large set of conditional configurations, each with a rule such as "if Tomcat is on the classpath and nobody has defined a web server yet, create one" or "if a database driver is on the classpath, create a connection pool". Adding a dependency to `build.gradle` is therefore what switches a feature on. If you define your own bean of the same type, Boot backs off and uses yours.
+
+```
+on the classpath (build.gradle)     auto-configuration rule              result
+spring-boot-starter-webmvc     ──►  "Tomcat here, no server defined?" ──► Tomcat on :8080
+a database driver (H2)         ──►  "driver here, no pool defined?"   ──► a connection pool
+your own @Bean of that type    ──►  "a bean already exists"           ──► Boot backs off
+```
 
 **Configuration values** live in `src/main/resources/application.properties`. Spring reads them at startup, and `@Value("${some.key}")` injects one into a bean. Any value can be overridden by an environment variable (`HUAYUAN_GREETING=Hi`) or a command-line argument, much like `process.env`.
 
@@ -207,6 +243,15 @@ Things to remember:
 5. A request to `/api/hello?name=Guillaume` reaches `hello(...)`. Spring fills `name` from the query string and converts the returned `Greeting` record to JSON.
 
 **About Gradle:** `build.gradle` is the backend's `package.json`. It lists the dependencies and the build plugins. `./gradlew` is a small script committed with the project that downloads the right Gradle version and runs it, the way `npx` runs a pinned tool. Common tasks: `bootRun` (start), `test`, `build` (creates a runnable jar in `build/libs/`). After you edit `build.gradle`, reload the Gradle project in your IDE so it sees the new dependencies.
+
+**Why the progress bar stops at about 80%:** Gradle counts *tasks*. Compiling finishes in seconds, but `bootRun` is the task that *is* your running app, so it only ends when the app stops. While the server is up, Gradle shows something like `80% EXECUTING > :bootRun`. That's normal, like `npm start` keeping the terminal busy. The app is ready once the log shows `Started HuaYuanApplication`; stop it with Ctrl+C.
+
+```
+./gradlew bootRun
+  compileJava ─► processResources ─► classes ─► bootRun ════════════════════════► Ctrl+C
+  └──────────── a few seconds ─────────────┘    └───────── your app runs here ─────────┘
+                                                Gradle shows "80% EXECUTING > :bootRun"
+```
 
 ### Check
 
