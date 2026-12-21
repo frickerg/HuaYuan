@@ -373,4 +373,5 @@ Build on this code; don't recreate it.
    - A Gradle task builds the frontend and copies `dist/frontend/browser/` into `static/`.
    - A controller forwards any path that is not under `/api` and is not a file to `index.html`.
    - **Ports and data:** production (`java -jar`) uses port 8090 and `~/.huayuan`; `./gradlew bootRun` runs the `dev` profile on port 8080 with `backend/data/`. Both run at the same time, and building the jar never reinstalls `node_modules` under a running `ng serve`.
-   - *Done when:* `java -jar` serves both the app and the API on port 8090 while a dev backend runs on 8080, and deep links survive a reload.
+   - **Mac app:** `./gradlew macApp` builds `desktop/build/HuaYuan.app`: a Swift/WebKit window (`desktop/HuaYuan.swift`), the jar and a `jlink` Java 21 runtime. It starts the server on 8090 with `--huayuan.exit-with-parent=true` (the server stops when the app's pipe closes, even after a crash), shows a starting screen until `/api/path` answers, and stops the server on quit. A HuaYuan server already on 8090 is reused and left running.
+   - *Done when:* `java -jar` serves both the app and the API on port 8090 while a dev backend runs on 8080, and deep links survive a reload. Opening `HuaYuan.app` shows the app in a window; quitting it, or killing it, stops its server.

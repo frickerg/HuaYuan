@@ -340,6 +340,7 @@ export class Session implements OnDestroy {
   private frontAudio(c: Card): { text: string; voice: 'A' | 'B' | 'random' } | null {
     switch (c.type) {
       case 'TONE_LISTEN': return { text: c.tone!.hanzi, voice: 'random' };
+      case 'HANZI_TO_MEANING': return { text: c.word!.hanzi, voice: 'A' };
       case 'AUDIO_TO_HANZI': return { text: c.word!.hanzi, voice: 'A' };
       case 'GRAMMAR_MEANING': return { text: c.example!.example.hanzi, voice: 'A' };
       case 'LINE_LISTEN': return { text: c.line!.line.hanzi, voice: c.line!.line.speaker };
@@ -370,9 +371,18 @@ export class Session implements OnDestroy {
     const c = this.next()?.card;
     if (!c || this.revealed()) return;
     this.revealed.set(true);
-    const replayed = c.type === 'TONE_LISTEN' || c.type === 'AUDIO_TO_HANZI' || c.type === 'GRAMMAR_MEANING' || c.type === 'LINE_LISTEN';
+    // Word cards: the word was heard on the front (except English → Chinese, where it would give the answer away),
+    // so the answer plays the example sentence.
+    if (c.word) {
+      const items: { text: string; voice: 'A' | 'B'; rate: number }[] = [];
+      if (c.type === 'MEANING_TO_HANZI' || !c.word.example) items.push({ text: c.word.hanzi, voice: 'A', rate: 0.8 });
+      if (c.word.example) items.push({ text: c.word.example.hanzi, voice: 'A', rate: 0.92 });
+      this.speech.sequence(items);
+      return;
+    }
+    const replayed = c.type === 'TONE_LISTEN' || c.type === 'GRAMMAR_MEANING' || c.type === 'LINE_LISTEN';
     const a = this.backAudio(c);
-    if (a && !replayed) this.speech.speak(a.text, { voice: a.voice, rate: c.word ? 0.8 : 0.92 });
+    if (a && !replayed) this.speech.speak(a.text, { voice: a.voice, rate: 0.92 });
   }
 
   pickTone(i: number, t: number) {

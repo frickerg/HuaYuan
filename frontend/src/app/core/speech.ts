@@ -39,12 +39,12 @@ export class Speech {
   }
 
   /** Speaks several texts in order; stops early if stop() or speak() is called. */
-  async sequence(items: { text: string; voice?: Voice; id?: string }[], rate = 0.95, gapMs = 450) {
+  async sequence(items: { text: string; voice?: Voice; id?: string; rate?: number }[], rate = 0.95, gapMs = 450) {
     this.stop();
     const gen = this.generation;
     for (const item of items) {
       if (gen !== this.generation) return;
-      await this.utter(item.text, { ...item, rate }, gen);
+      await this.utter(item.text, { ...item, rate: item.rate ?? rate }, gen);
       await new Promise(r => setTimeout(r, gapMs));
     }
   }

@@ -66,3 +66,10 @@ tasks.named('bootJar') {
 	}
 	archiveFileName = 'huayuan.jar'
 }
+
+// --- Mac app: desktop/build/HuaYuan.app, a window around the jar (macOS only) -----------------------------------
+tasks.register('macApp', Exec) {
+	description = 'Builds desktop/build/HuaYuan.app: the jar, a Java 21 runtime and a native window.'
+	dependsOn 'bootJar'
+	commandLine 'bash', file('../desktop/build.sh').path
+}
