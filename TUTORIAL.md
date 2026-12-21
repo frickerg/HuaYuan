@@ -1317,7 +1317,7 @@ Components that aren't parent and child share state through a **service** (chapt
    And in `app.html`:
 
    ```html
-   <h1>华源 HuaYuan</h1>
+   <h1>话园 HuaYuan</h1>
    <app-word-list />
    ```
 
@@ -1664,7 +1664,7 @@ The URL is a function that reads signals. When `id()` changes, the resource **re
 
    ```html
    <header>
-     <h1>华源 HuaYuan</h1>
+     <h1>话园 HuaYuan</h1>
      <nav>
        <a routerLink="/words" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Words</a>
        <a routerLink="/words/new" routerLinkActive="active">Add word</a>

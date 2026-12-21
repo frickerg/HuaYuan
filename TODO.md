@@ -47,10 +47,12 @@ Instructions for an AI agent. Work through the tasks in order and do one task pe
   1. **Introduction:** a short text explaining what the unit teaches and why it's useful, a note on Chinese culture tied to the unit's topic, and a pronunciation tip.
   2. **Vocabulary:** learn the unit's new words while older words and grammar come back as reviews.
   3. **Grammar:** learn the unit's grammar points, with example sentences built only from words already learned. For example: 我想做饭 "I want to cook", 我喜欢做饭 "I like to cook", 我会做饭 "I can cook".
-  4. **Conversation:** a longer dialogue that uses the unit's words and grammar, with an optional comprehension quiz and optional practice cards.
-  - **A unit is complete when its grammar step is done.** The next unit opens at that moment, and the unit's conversation becomes available. The conversation never blocks progress.
+  4. **Conversation test:** a longer dialogue that uses the unit's words and grammar, with a comprehension test and optional practice cards.
+  - **A unit is complete when its grammar step is done.** The study sessions then move on to the next unit, if it is open.
   - Words and grammar keep coming back through spaced repetition. Conversation cards never enter the main review queue.
-  - **Library:** once a unit is complete, its introduction, words, grammar points, conversation and quiz stay available at any time, as often as wanted.
+  - **Locks:** a unit opens only when the previous unit's **conversation test is passed** (`huayuan.quiz-pass-percent`, 75 %: 3 of 4 questions). Unit 0 has no conversation, so completing it opens unit 1. A locked unit can't be opened at all: its page, conversation, test and practice cards return `403`.
+  - **Waiting for the test:** when a unit is complete but its test isn't passed, the current step becomes `QUIZ`. Reviews continue, no new cards come, and the session and dashboard link to the test. Passing it moves the path on. The test can be taken as soon as a unit is open, even before its cards are done, and retaken any number of times.
+  - **Library:** completed units are also listed in the library.
 - **Scheduler:** SM-2, behind a `Scheduler` interface. FSRS replaces it later (task 13).
 - **Card types:**
   - for tones (unit 0): `TONE_LISTEN`;
@@ -79,7 +81,7 @@ This section explains the design, so that later changes don't break it by accide
 | Explicit grammar explanations with examples | Explicit instruction produces larger gains than exposure alone (Norris & Ortega, 2000; Spada & Tomita, 2010). | Kept |
 | Fill-in-the-blank cards contrasting similar words (想 / 喜欢 / 会) | Same interleaving effect: practising similar items side by side sharpens the difference. | Kept |
 | Conversations made of known words | Comprehension needs about 95–98 % of the words to be known (Hu & Nation, 2000). | Kept |
-| Conversations never block progress | They support understanding, and nothing is taught *only* in a conversation. Progress depends on vocabulary and grammar, which are tested directly. | Kept |
+| Passing the conversation test opens the next unit | Understanding a whole conversation, by ear, is the real goal of a unit, so it is the gate. The test is short (4 questions, 3 to pass), open as soon as the unit is, and can be retaken at once. | Changed: conversations used to never block progress |
 | Unit 0 on tones, with audio in two voices | Training with varied speakers improves tone perception for learners whose language isn't tonal (Wang et al., 1999). Explicit pronunciation teaching works (Lee, Jang & Plonsky, 2015). | **Added** |
 | Recognition before production | Learners recognise a word before they can produce it, and production is harder (Nation, *Learning Vocabulary in Another Language*). Starting all three cards of a word on day one overloads new learners. | **Changed** |
 | Daily limits per item, not per card | Three cards per word made "10 new cards a day" mean about 3 words a day, and the review load hard to predict. | **Changed** |
@@ -224,23 +226,27 @@ Build on this code; don't recreate it.
      - **When a unit opens:** show its introduction once before its first new card. It can be skipped.
      - **Vocabulary step:** new cards come only from the current unit's words, within the daily limit. The step ends when every recognition card of the unit has been introduced.
      - **Grammar step:** new cards come only from the current unit's grammar cards. The step ends when every grammar card of the unit has been introduced.
-     - **Then the unit is complete:** record `completed_at`, open the next unit, and make this unit's conversation available.
+     - **Then the unit is complete:** record `completed_at`. If the unit's test is passed, the study sessions move on to the next unit; otherwise the step becomes `QUIZ` until it is.
      - "Introduced" means shown at least once, not mastered. Mastery comes from the reviews.
    - **Reviews:** `GET /api/reviews/due` keeps returning due cards from every earlier unit, before any new card.
    - **API:**
-     - `GET /api/path` returns every unit with its state (`LOCKED`, `CURRENT` or `COMPLETE`), the current step and its progress (introduced / total);
-     - `GET /api/units/{id}` returns the introduction, the words, the grammar points and the dialogue id. It works for `CURRENT` and `COMPLETE` units and returns 403 for a `LOCKED` unit.
+     - `GET /api/path` returns every unit with its state (`LOCKED`, `OPEN`, `CURRENT` or `COMPLETE`), whether its test is passed, the current step and its progress (introduced / total);
+     - `GET /api/units/{id}` returns the introduction, the words, the grammar points and the dialogue id, or `403` with the reason when the unit is locked.
    - **Frontend:**
      - a `/path` page shows the units as a vertical path, with the current one highlighted;
-     - a `/units/:id` page shows the introduction, the unit's words and grammar points, and a link to its conversation once the unit is complete;
-     - a **library** (`/library`) lists every complete unit. From there, its introduction, words, grammar, conversation and quiz can be opened at any time, in any order, as often as wanted.
+     - the `/path` page links every open unit; a locked unit shows a lock and says which test opens it;
+     - a `/units/:id` page shows the introduction, the unit's words and grammar points, and a link to its conversation;
+     - a **library** (`/library`) lists every complete unit, with its last listen and quiz score.
    - *Done when:*
      - a test introduces every recognition card of unit 1 and checks that the step moves to `GRAMMAR`;
-     - a test introduces every grammar card and checks that unit 2 opens with no conversation activity required;
+     - a test introduces every grammar card of unit 1, checks that unit 2 stays locked and the step is `QUIZ`, fails the test (still locked), passes it, and checks that unit 2 is current;
+     - a test passes unit 1's test early and checks that unit 2 follows as soon as unit 1's cards are done;
      - due reviews from earlier units come before new cards;
-     - a complete unit appears in the library and stays there; a locked unit's page is refused.
+     - a complete unit appears in the library and stays there;
+     - a test checks that a locked unit's page, conversation, test and practice cards all return `403`.
 
 8. **Unit 0: sounds and tones**
+    - **Switch:** `huayuan.tone-unit` (default `false`). Text-to-speech can't say isolated syllables and tone pairs clearly enough, so the unit stays off until native recordings exist. Off: the path starts at unit 1, which is open; a learner on unit 0 moves to unit 1 at startup; tone cards are never served and left out of the counts; `/api/units/0` returns `404`.
    - **Content** (`backend/src/main/resources/data/tones.json`):
      - the four tones and the neutral tone, with a single-syllable series such as 妈/麻/马/骂/吗;
      - the 20 tone pairs (first syllable tone 1–4 × second syllable tone 1–4 and neutral), each illustrated with a real HSK 1 word;
@@ -313,12 +319,12 @@ Build on this code; don't recreate it.
     - **Audio:** run the task 4 script on the dialogue lines, at normal speed, with speaker A on the first voice and speaker B on the second.
     - **Frontend:**
       - the conversation page (`/units/:id/conversation`): a player that plays the lines one by one, with audio, and toggles for pinyin and translation; tapping a word shows its meaning;
-      - a **comprehension quiz** after the dialogue: answered immediately, with the score stored but never used to block anything;
-      - **always available once the unit is complete:** reachable from the unit page and the library, any number of times, with no limit and no lock; the quiz can be retaken.
+      - a **conversation test** after the dialogue: answered immediately, with the score stored. Passing it (3 of 4) opens the next unit; the result says so, or how many answers are needed;
+      - **available once the unit is open:** reachable from the path, the unit page and the library, any number of times; the test can be retaken.
     - *Done when:*
       - every unit from 1 on has a dialogue that passes the vocabulary test and uses all of the unit's grammar points;
       - every line has audio, and the quiz works;
-      - a test checks that the conversation of a `LOCKED` unit is refused, and that a complete unit's conversation can be opened any number of times.
+      - a test checks that a locked unit's conversation can't be opened, and that passing a test opens the next unit.
 
 11. **Conversation practice (optional)**
     - Dialogue lines become flashcards for extra practice. They live in the **`PRACTICE` queue**: they never count toward the main review queue, the daily numbers or unit progress.
@@ -334,7 +340,7 @@ Build on this code; don't recreate it.
       - Learners grade themselves with the same four grades.
     - **Schema:** a migration adds `dialogue_line_id` to `card` and extends the `CHECK` constraint.
     - **Creating cards:** the dialogue importer creates the three card types for every line, in the `PRACTICE` queue, without duplicates.
-    - **Availability:** a dialogue's cards become available when its unit is complete.
+    - **Availability:** a dialogue's practice cards are available as soon as its unit is open.
     - **API:** `GET /api/practice/due?dialogueId=` serves the practice queue; `GET /api/reviews/due` never returns these cards.
     - **Frontend:**
       - a "Practise this conversation" button on the conversation page and in the library starts a session;
@@ -366,4 +372,6 @@ Build on this code; don't recreate it.
 14. **Packaging**
    - A Gradle task builds the frontend and copies `dist/frontend/browser/` into `static/`.
    - A controller forwards any path that is not under `/api` and is not a file to `index.html`.
-   - *Done when:* `java -jar` serves both the app and the API on port 8080, and deep links survive a reload.
+   - **Ports and data:** production (`java -jar`) uses port 8090 and `~/.huayuan`; `./gradlew bootRun` runs the `dev` profile on port 8080 with `backend/data/`. Both run at the same time, and building the jar never reinstalls `node_modules` under a running `ng serve`.
+   - **Mac app:** `./gradlew macApp` builds `desktop/build/HuaYuan.app`: a Swift/WebKit window (`desktop/HuaYuan.swift`), the jar and a `jlink` Java 21 runtime. It starts the server on 8090 with `--huayuan.exit-with-parent=true` (the server stops when the app's pipe closes, even after a crash), shows a starting screen until `/api/path` answers, and stops the server on quit. A HuaYuan server already on 8090 is reused and left running.
+   - *Done when:* `java -jar` serves both the app and the API on port 8090 while a dev backend runs on 8080, and deep links survive a reload. Opening `HuaYuan.app` shows the app in a window; quitting it, or killing it, stops its server.
