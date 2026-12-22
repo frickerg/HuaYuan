@@ -416,17 +416,6 @@ Damit ist das Rätsel vom Anfang gelöst. So verläuft ein Morgen im Palast:
 4. Die Auto-Configuration findet Spring MVC und Tomcat auf dem Classpath, startet Tomcat auf Port 8080 und registriert die Routen des Controllers.
 5. Ein Request an `/api/hello?name=Guillaume` landet bei `hello(...)`. Spring füllt `name` aus dem Query-String und wandelt den zurückgegebenen `Greeting`-Record in JSON um.
 
-**Kurz zu Gradle:** `build.gradle` ist die `package.json` des Backends, mit Dependencies und Build-Plugins. `./gradlew` ist ein kleines Skript, das mit im Repo liegt. Es lädt die passende Gradle-Version und führt sie aus, so wie `npx` ein Tool in fester Version startet. Die üblichen Tasks sind `bootRun` (starten), `test` und `build` (erzeugt ein lauffähiges JAR in `build/libs/`). Nach jeder Änderung an `build.gradle` muss das Gradle-Projekt in der IDE neu geladen werden, damit sie die neuen Dependencies kennt.
-
-**Warum bleibt der Fortschritt bei etwa 80 % stehen?** Das ist kein Fehler. Gradle zählt *Tasks*, und `bootRun` ist die laufende App selbst. Dieser Task endet also erst mit der App. Solange der Server läuft, steht dort etwa `80% EXECUTING > :bootRun`, so wie auch `npm start` das Terminal belegt. Bereit ist die App, sobald im Log `Started HuaYuanApplication` erscheint. Mit Ctrl+C wird sie beendet.
-
-```
-./gradlew bootRun
-  compileJava ─► processResources ─► classes ─► bootRun ════════════════════════► Ctrl+C
-  └──────────── ein paar Sekunden ─────────┘    └───────── hier läuft die App ────────┘
-                                                Gradle zeigt "80% EXECUTING > :bootRun"
-```
-
 ### Check
 
 Der Moment der Wahrheit. Der ganze Hof hält den Atem an.
@@ -443,24 +432,31 @@ curl "localhost:8080/api/hello?name=Guillaume"    # {"message":"Hello, Guillaume
 ### Quiz 1
 
 1. Was ist Dependency Injection, und was bedeutet Inversion of Control?
-   - Dependency injection is an initialized object passed from outside
-   - Inversion of Control is when the Components are not in charge of themselves. In Spring it means the Framework is in charge of initializing
+- DI ist eine bekannte Art von IoC und bezeichnet die Art, wie Components von Aussen über den Constructor mitgegeben werden. Die Klasse muss also keine eingenen Instanzen für Services instanziieren
+- IoC bedeutet einfach, dass die überstehende Instanz bestimmt, nicht die Komponente selber (in diesem Fall Spring und nicht die Klasse)
 2. Warum ist Constructor Injection der Field Injection (`@Autowired` auf einem Feld) vorzuziehen? Mindestens zwei Gründe.
-   - The constructor is clearly passed on in the code and has the option to initialize itself. Also seeing the constructor means more control over the object.
-   - Less boilerplate and Spring magic
+- Dependencies sind klar sichtbar und weniger magic
+- Beim Testing hat man die bessere Kontrolle, da man die Services selber von Aussen instanziiert
+- Objekt kann nicht unvollständig existieren, sondern braucht alles im Konstruktor
 3. Was macht `@SpringBootApplication`? Was passiert mit einer Klasse, die *ausserhalb* ihres Packages liegt?
-   - It puts all Components into a Wrapper. Putting it outside would not allow me to access the other classes
+- Definiert Grundregeln und Konfigurationen für eine Spring Boot Application. Mit dieser Annotation funktioniert eine gesamte Spring Boot Applikation ohne weiteren Konfigurationsaufwand
+- @ComponentScan, @Configuration und @EnableAutoConfiguration sind hier dabei über die Annotation @SpringBootApplication
+- Klassen, die ausserhalb des Packages liegen können selber zwar weiterverwendet werden, sind für Spring aber nicht sichtbar.
 4. Wie entscheidet die Auto-Configuration, was sie konfiguriert? Wie lässt sich das übersteuern?
-   - What is configured in application.properties overwrites the spring boot defaults
+- spring-boot-starter-webmvc bringt Libraries mit rein (z.B. Tomcat Server oder JSON Parser), die dann von Boot vorkonfiguriert werden
+- Spring Boot entscheidet dann in der Konfiguration, je nach dem ob die Library auf dem Classpath ist, und ob die Bean bereits definiert wurde. Siehe @ConditionalOnClass und @ConditionalOnMissingBean
+- Übersteuern kann man das über @Configuration classes oder application.properties
 5. `@Component` oder `@Bean`: Wann passt was?
-   - Component is on Class level, Beans can be used on Method level where it keeps the return value as Instance
+- Component ist auf Klassenebene
+- Bean ist für externe Anbieter (JDK oder externer Library) und steht auf einer Methode
 6. Welchen Scope hat eine Bean standardmässig, und welche gibt es sonst noch? Warum sollte ein Singleton-Service keine veränderlichen Felder haben?
-   - Default scope is the entire spring context (so the whole application)
-   - Singleton should not be mutable because that makes testing harder and can bring instability
+- Standardmässig ist eine Bean ein Singleton, diesen gibt es nur einmal in der gesamten Applikation und alle Requests teilen sich diese Instanz
+- Ein Singleton sollte keine veränderlichen Felder haben, weil dieses Feld mit allen Request geteilt wird, die den Singleton anfragen. Das führt zu inkonsistentem Verhalten und Fehlern
+- Prototype wird pro instanziierung/aufforderung definiert
+- Man kann noch mit Request-Scope oder Session-Scope arbeiten
 7. Zwei Beans implementieren dasselbe Interface. Was passiert, wenn dieses Interface injiziert wird, und welche zwei Lösungen gibt es?
-   - This wouldn't work because Spring is looking for an unique identifier
-   - Fixable by using @Primary on the default or @Qualifier to give an unique name
-
+- Erzeugt einen Fehler beim Start
+- Lösungen: @Primary verwenden oder @Qualifier
 ---
 
 **Vorschau:** Es ist Mitternacht, als jemand ans Palasttor schlägt. Draussen steht ein Mädchen im Regen, ohne Gepäck, ohne Erinnerung. Auf ihrem Ärmel ist ein einziges Zeichen gestickt: 茶. Kanzler Wu sieht es vom Turm aus und wird bleich. Weiter mit [Folge 2: Eine REST API](02-a-rest-api.md).
