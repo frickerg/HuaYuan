@@ -1,71 +1,73 @@
-## Chapter 3: Validation and error handling
+## Kapitel 3: Validierung und Fehlerbehandlung
 
-At the end of chapter 2, asking for a word that doesn't exist returned a `500`. The service threw `WordNotFoundException`, nothing caught it, and Spring treated it as a server crash. This chapter turns errors into proper responses.
+**Was bisher geschah:** Die API verwaltet Wörter. Wer aber nach einem Wort fragt, das es nicht gibt, erhält einen `500`. Der Service hat eine `WordNotFoundException` geworfen, niemand hat sie gefangen, und Spring hielt das für einen Absturz.
 
-### Core concept: declarative validation
+**In dieser Folge:** Ein Türsteher und ein Auffangnetz. Der eine lässt ungültige Daten gar nicht erst herein, das andere macht aus jedem Fehler eine anständige Antwort.
 
-**Bean Validation** (the `jakarta.validation` API) lets you describe the rules on the data itself, like a zod schema written as annotations:
+### Kernkonzept: Der Türsteher, deklarative Validierung
+
+Mit **Bean Validation** (der API `jakarta.validation`) stehen die Regeln direkt bei den Daten, wie ein zod-Schema aus Annotationen:
 
 ```java
 public record CreateWordRequest(@NotBlank @Size(max = 20) String hanzi, ...) {}
 ```
 
-The annotations don't do anything on their own. Validation runs when you put **`@Valid`** in front of the `@RequestBody` parameter. Spring then checks the object *before* calling your method. If a rule fails, your method is never called: Spring throws `MethodArgumentNotValidException`, which becomes a `400 Bad Request`. Your controller code can assume the input is valid.
+Für sich allein bewirken diese Annotationen nichts. Sie sind die Hausordnung, nicht der Türsteher. Der tritt seinen Dienst erst an, wenn **`@Valid`** vor dem `@RequestBody`-Parameter steht. Dann prüft Spring das Objekt, *bevor* die Methode aufgerufen wird. Ist eine Regel verletzt, wirft Spring eine `MethodArgumentNotValidException`, und daraus wird ein `400 Bad Request`. Der Controller darf sich also darauf verlassen, dass die Eingabe gültig ist.
 
 ```
 POST /api/words   {"hanzi": ""}
         │
         ▼
-DispatcherServlet: JSON → CreateWordRequest, then @Valid checks the rules
+DispatcherServlet: JSON → CreateWordRequest, dann prüft @Valid die Regeln
         │
-        ├── a rule fails ──► MethodArgumentNotValidException ──► 400 Bad Request
-        │                    (your method is never called)
-        ▼ all rules pass
-WordController.create(request)   can assume the input is valid
+        ├── Regel verletzt ──► MethodArgumentNotValidException ──► 400 Bad Request
+        │                      (die Methode wird nie aufgerufen)
+        ▼ alle Regeln erfüllt
+WordController.create(request)   darf sich auf gültige Daten verlassen
 ```
 
-Common constraints: `@NotNull`, `@NotBlank` (not null and not just spaces), `@Size(min, max)`, `@Min`/`@Max`, `@Email`, `@Pattern(regexp = ...)`.
+Die üblichen Regeln: `@NotNull`, `@NotBlank` (nicht null und nicht nur Leerzeichen), `@Size(min, max)`, `@Min`/`@Max`, `@Email`, `@Pattern(regexp = ...)`.
 
-### Core concept: central error handling
+### Kernkonzept: Das Auffangnetz, zentrale Fehlerbehandlung
 
-Instead of a try/catch in every controller method, Spring lets you handle exceptions in one place, like an Express error middleware (`app.use((err, req, res, next) => ...)`):
+Statt eines try/catch in jeder Controller-Methode gibt es eine zentrale Stelle für Exceptions, vergleichbar mit einer Error-Middleware in Express (`app.use((err, req, res, next) => ...)`):
 
-- A class marked **`@RestControllerAdvice`** applies to every controller.
-- Each **`@ExceptionHandler(SomeException.class)`** method in it catches that exception type, from any controller, and returns the response to send.
+- Eine Klasse mit **`@RestControllerAdvice`** gilt für alle Controller.
+- Jede Methode darin mit **`@ExceptionHandler(SomeException.class)`** fängt diesen Exception-Typ, egal aus welchem Controller, und liefert die passende Response.
 
-So the service simply throws `WordNotFoundException` when a word is missing. It knows nothing about HTTP, and the advice decides that this exception means `404`.
+Der Service wirft also einfach eine `WordNotFoundException`, wenn ein Wort fehlt. Von HTTP weiss er nichts. Dass daraus ein `404` wird, entscheidet die Advice-Klasse.
 
 ```
-WordService.get(99)        throw new WordNotFoundException(99)    knows nothing about HTTP
-      │ the exception bubbles up
+WordService.findById(99)   throw new WordNotFoundException(99)    weiss nichts von HTTP
+      │ die Exception steigt nach oben
       ▼
-WordController             doesn't catch it
+WordController             fängt sie nicht
       │
       ▼
 ApiExceptionHandler        @ExceptionHandler(WordNotFoundException.class)
-(@RestControllerAdvice)    turns it into a 404 ProblemDetail
+(@RestControllerAdvice)    macht daraus ein ProblemDetail mit Status 404
       │
       ▼
-client receives  404  {"title":"Not Found","status":404,"detail":"Word 99 not found"}
+Client bekommt  404  {"title":"Not Found","status":404,"detail":"Word 99 not found"}
 ```
 
-The response body uses **`ProblemDetail`** (RFC 9457), the standard JSON error format, built into Spring, with the content type `application/problem+json`:
+Der Response Body ist ein **`ProblemDetail`** (RFC 9457). Das ist das Standardformat für JSON-Fehler, in Spring eingebaut, mit dem Content-Type `application/problem+json`:
 
   ```json
   {"type":"about:blank","title":"Not Found","status":404,"detail":"Word 99 not found"}
   ```
 
-**`ResponseEntityExceptionHandler`** is a base class that already turns every built-in Spring MVC exception (bad JSON, wrong HTTP method, validation errors and so on) into a `ProblemDetail`. Your advice extends it and overrides only what it needs.
+**`ResponseEntityExceptionHandler`** ist eine Basisklasse, die alle eingebauten Exceptions von Spring MVC (fehlerhaftes JSON, falsche HTTP-Methode, Validierungsfehler und so weiter) bereits in ein `ProblemDetail` umwandelt. Die eigene Klasse erbt davon und überschreibt nur, was anders sein soll.
 
-### Steps
+### Schritte
 
-1. Add the starter to `backend/build.gradle`, then reload Gradle in your IDE:
+1. In `backend/build.gradle` den Starter ergänzen und Gradle in der IDE neu laden:
 
    ```groovy
    implementation 'org.springframework.boot:spring-boot-starter-validation'
    ```
 
-2. Add constraints to `CreateWordRequest`:
+2. `CreateWordRequest` erhält seine Regeln:
 
    ```java
    package io.mugen.huayuan.word;
@@ -80,13 +82,13 @@ The response body uses **`ProblemDetail`** (RFC 9457), the standard JSON error f
    }
    ```
 
-3. In `WordController.create`, add `@Valid` (from `jakarta.validation.Valid`):
+3. Der Türsteher tritt seinen Dienst an. In `WordController.create` kommt `@Valid` dazu (aus `jakarta.validation.Valid`):
 
    ```java
    public ResponseEntity<WordResponse> create(@Valid @RequestBody CreateWordRequest request) {
    ```
 
-4. Add `word/DuplicateWordException.java`:
+4. `word/DuplicateWordException.java` anlegen:
 
    ```java
    package io.mugen.huayuan.word;
@@ -99,7 +101,7 @@ The response body uses **`ProblemDetail`** (RFC 9457), the standard JSON error f
    }
    ```
 
-   Throw it at the start of `WordService.create`:
+   Geworfen wird sie am Anfang von `WordService.create`:
 
    ```java
    boolean exists = words.values().stream().anyMatch(w -> w.hanzi().equals(request.hanzi()));
@@ -108,7 +110,7 @@ The response body uses **`ProblemDetail`** (RFC 9457), the standard JSON error f
    }
    ```
 
-5. Create `common/ApiExceptionHandler.java` (a new `common` package):
+5. Das Auffangnetz spannen: `common/ApiExceptionHandler.java`, in einem neuen Package `common`:
 
    ```java
    package io.mugen.huayuan.common;
@@ -144,7 +146,7 @@ The response body uses **`ProblemDetail`** (RFC 9457), the standard JSON error f
    		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
    	}
 
-   	// Adds the failing fields to the 400 response: {"errors": {"hanzi": "must not be blank"}}
+   	// Ergänzt die 400-Response um die fehlerhaften Felder: {"errors": {"hanzi": "must not be blank"}}
    	@Override
    	protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
    			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
@@ -164,19 +166,22 @@ The response body uses **`ProblemDetail`** (RFC 9457), the standard JSON error f
 ```bash
 curl -i localhost:8080/api/words/99                                   # 404 application/problem+json
 curl -X POST localhost:8080/api/words -H 'Content-Type: application/json' \
-     -d '{"hanzi":"","pinyin":"x","meaning":"y"}'                      # 400 with "errors": {"hanzi": ...}
+     -d '{"hanzi":"","pinyin":"x","meaning":"y"}'                      # 400 mit "errors": {"hanzi": ...}
 curl -i -X POST localhost:8080/api/words -H 'Content-Type: application/json' \
      -d '{"hanzi":"茶","pinyin":"chá","meaning":"tea"}'                # 409
 ```
 
+Der letzte Aufruf ist der schönste: 茶 gibt es schon, und die API weist nun darauf hin, statt es stillschweigend doppelt zu speichern.
+
 ### Quiz 3
 
-1. What happens, step by step, when a request with an invalid body reaches a `@Valid @RequestBody` parameter?
-2. `@ControllerAdvice` vs `@RestControllerAdvice`? How would you limit an advice to some controllers only?
-3. What is `ProblemDetail`, and why use a standard error format?
-4. Why use exceptions plus an advice instead of returning `ResponseEntity.notFound()` from every controller method?
-5. Where should validation live: in the DTO, in the service, or in the database? Is checking for a duplicate `hanzi` in the service enough, or can two requests still race past it?
-6. What information should never leak into an error response?
+1. Was passiert Schritt für Schritt, wenn ein Request mit ungültigem Body auf einen Parameter mit `@Valid @RequestBody` trifft?
+2. `@ControllerAdvice` und `@RestControllerAdvice`: Was ist der Unterschied? Wie lässt sich eine Advice-Klasse auf bestimmte Controller beschränken?
+3. Was ist `ProblemDetail`, und warum lohnt sich ein Standardformat für Fehler?
+4. Warum Exceptions plus Advice, statt in jeder Controller-Methode `ResponseEntity.notFound()` zurückzugeben?
+5. Wohin gehört Validierung: ins DTO, in den Service oder in die Datenbank? Reicht es, doppelte `hanzi` im Service zu prüfen, oder können zwei gleichzeitige Requests trotzdem durchrutschen?
+6. Welche Informationen dürfen niemals in einer Fehlermeldung an den Client landen?
 
 ---
 
+**Nächste Folge:** Ein Wort anlegen, den Server neu starten, das Wort suchen: Es ist weg. Die API ist vergesslich, und in [Kapitel 4](04-persistence-with-jpa-and-flyway.md) erhält sie deshalb eine Datenbank.

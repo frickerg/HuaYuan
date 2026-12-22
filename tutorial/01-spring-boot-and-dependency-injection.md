@@ -1,116 +1,122 @@
-# Part 1: Backend
+# Teil 1: Backend
 
-## Chapter 1: Spring Boot and dependency injection
+## Kapitel 1: Spring Boot und Dependency Injection
 
-### Spring vs Spring Boot
+**In dieser Folge:** Zwei kleine Klassen entstehen. Nirgends steht ein `new`, das sie erzeugt, und trotzdem antwortet am Ende ein laufender Webserver mit einem persönlichen Gruss. Woher kommen die Objekte? Wer hat den Server gestartet? Hinter beidem steckt Spring, und das Prinzip dahinter ist das wichtigste im ganzen Backend.
 
-**Spring** is a large framework for Java applications. Its heart is a *container* that creates your objects and connects them to each other (more on that below). Around it sit modules: Spring MVC for web requests, Spring Data for databases, Spring Security, and more.
+Keine andere Folge enthält so viel Theorie. Wer lieber zuerst etwas laufen sieht, beginnt bei den **Schritten**, baut die zwei Klassen und liest danach, was dabei geschehen ist.
 
-Classic Spring needed a lot of setup: XML files, a `web.xml`, and a WAR file deployed into a separately installed Tomcat server. **Spring Boot** is a layer on top of Spring that removes that setup:
+### Spring und Spring Boot: Wer ist wer?
 
-- **Sensible defaults:** if you add the web module, you get a working web server on port 8080 without writing any configuration.
-- **An embedded server:** Tomcat runs *inside* your app. The app is a normal `main` method, and you run it like `node server.js`.
-- **Starters:** one dependency brings a whole feature with compatible versions. `spring-boot-starter-webmvc` brings Spring MVC, Jackson (the JSON library) and Tomcat.
+**Spring** ist ein umfangreiches Framework für Java-Anwendungen. Sein Kern ist ein *Container*, der Objekte erzeugt und miteinander verbindet. Rundherum gibt es Module: Spring MVC für Web-Requests, Spring Data für Datenbanken, Spring Security und viele mehr.
 
-Modern Java features used in this tutorial:
-- `javax.*` packages are now **`jakarta.*`** (`jakarta.persistence`, `jakarta.validation`).
-- **Records** (`record Point(int x, int y) {}`) are immutable data classes with a constructor, accessors, `equals` and `hashCode` generated. They play the role of a TypeScript `type` for data.
-- `var`, text blocks (`"""`), switch expressions and `stream().toList()` are all available.
+Klassisches Spring verlangte viel Vorarbeit: XML-Dateien, eine `web.xml` und eine WAR-Datei, die in einen separat installierten Tomcat kopiert wurde. **Spring Boot** ist eine Schicht über Spring, die diese Vorarbeit übernimmt:
 
-### Core concept: Inversion of Control and dependency injection
+- **Sinnvolle Voreinstellungen:** Das Web-Modul genügt, und auf Port 8080 läuft ein Webserver, ohne eine Zeile Konfiguration.
+- **Ein eingebauter Server:** Tomcat läuft *innerhalb* der App. Diese ist eine normale `main`-Methode und startet wie `node server.js`.
+- **Starter:** Eine einzige Dependency bringt ein ganzes Feature mit, in Versionen, die zusammenpassen. `spring-boot-starter-webmvc` liefert Spring MVC, Jackson (die JSON-Library) und Tomcat.
 
-Without a framework, a class creates what it needs:
+Dazu kommen einige Neuerungen im modernen Java, die im Tutorial eine Rolle spielen:
+
+- Die alten `javax.*`-Packages dieser APIs heissen jetzt **`jakarta.*`** (`jakarta.persistence`, `jakarta.validation`).
+- **Records** (`record Point(int x, int y) {}`) sind unveränderliche Datenklassen. Konstruktor, Zugriffsmethoden, `equals` und `hashCode` werden automatisch erzeugt. Sie übernehmen die Rolle, die in TypeScript ein `type` für Daten hat.
+- Auch `var`, Text Blocks (`"""`), Switch Expressions und `stream().toList()` sind verfügbar.
+
+### Kernkonzept: Inversion of Control und Dependency Injection
+
+Ohne Framework besorgt sich eine Klasse selbst, was sie braucht:
 
 ```java
 class HelloController {
-	private final GreetingService service = new GreetingService("Hello"); // tightly coupled
+	private final GreetingService service = new GreetingService("Hello"); // fest verdrahtet
 }
 ```
 
-`HelloController` now decides *which* `GreetingService` exists and how it's built. You can't swap it for a fake one in a test, and every class that needs the service builds its own copy.
+Damit bestimmt der `HelloController`, *welcher* `GreetingService` verwendet und wie er gebaut wird. Im Test lässt er sich nicht durch eine Attrappe ersetzen, und jede weitere Klasse mit demselben Bedarf baut sich ihre eigene Kopie.
 
-With **dependency injection**, the class only *declares* what it needs, as constructor parameters, and someone else provides it:
+Bei **Dependency Injection** meldet die Klasse nur ihren Bedarf an, und zwar über die Parameter ihres Konstruktors. Für die Lieferung ist jemand anderes zuständig:
 
 ```java
 class HelloController {
 	private final GreetingService service;
 
-	HelloController(GreetingService service) { // "I need a GreetingService"
+	HelloController(GreetingService service) { // «Ich brauche einen GreetingService»
 		this.service = service;
 	}
 }
 ```
 
-That "someone else" is the **Spring container**, also called the `ApplicationContext`. At startup it:
+Dieser Jemand ist der **Spring-Container**, auch `ApplicationContext` genannt. Beim Start erledigt er drei Dinge:
 
-1. **finds** your classes marked with `@Component`, `@Service`, `@RestController` and similar (this is called *component scanning*);
-2. **creates** one instance of each. Those managed objects are called **beans**;
-3. looks at each constructor and **passes in** the beans it asks for, creating them in the right order.
+1. Er **findet** alle Klassen, die mit `@Component`, `@Service`, `@RestController` und Ähnlichem markiert sind. Das heisst *Component Scanning*.
+2. Er **erzeugt** von jeder eine Instanz. Diese verwalteten Objekte heissen **Beans**.
+3. Er liest die Parameter jedes Konstruktors und **übergibt** die passenden Beans. Um die richtige Reihenfolge kümmert er sich selbst.
 
 ```
-Without DI                               With DI
-                                         ┌─ Spring container ───────────────┐
+Ohne DI                                  Mit DI
+                                         ┌─ Spring-Container ───────────────┐
 HelloController                          │                                  │
-  └─ new GreetingService("Hello")        │  GreetingService (bean)          │
-     built inside: can't be swapped,     │        │ passed to the           │
-     every class builds its own copy     │        ▼ constructor             │
-                                         │  HelloController (bean)          │
+  └─ new GreetingService("Hello")        │  GreetingService (Bean)          │
+     innen gebaut: nicht austauschbar,   │        │ wird in den Konstruktor │
+     jede Klasse baut eine eigene Kopie  │        ▼ hineingereicht          │
+                                         │  HelloController (Bean)          │
                                          └──────────────────────────────────┘
 ```
 
-This is **Inversion of Control**: you don't call `new` and wire things together; the framework does, and your code receives ready-made objects. If you've used C# ASP.NET Core, it's the same idea as `builder.Services.AddScoped<...>()`, except Spring finds the classes through annotations instead of a registration list. In React terms, it's a little like Context: components get a value without creating it themselves.
+Das ist **Inversion of Control**, die Umkehrung der Kontrolle: Nicht der eigene Code ruft `new` auf und verknüpft die Objekte, sondern das Framework. In ASP.NET Core entspricht das `builder.Services.AddScoped<...>()`, nur findet Spring die Klassen über Annotationen statt über eine Registrierungsliste. In React kommt Context dem Prinzip am nächsten: Eine Component erhält einen Wert, ohne ihn selbst zu erzeugen.
 
-**Four words that are easy to mix up.** Each answers a *different* question:
+**Vier Begriffe, die gern durcheinandergeraten.** Jeder beantwortet eine *andere* Frage:
 
-| Word | The question it answers | Short answer |
+| Begriff | Die Frage | Kurze Antwort |
 |---|---|---|
-| **Bean** | *What* does Spring manage? | Any object the container created and keeps. `GreetingService` and `HelloController` are beans; a `String` you build in a method is not. |
-| **Dependency injection** | *How* does a class get the objects it needs? | They are handed in from outside (usually through the constructor) instead of the class calling `new` itself. |
-| **Inversion of Control** | *Who* is in charge? | The framework, not your code. It creates the objects, wires them, and calls your code when needed. |
-| **Singleton scope** | *How many* instances exist? | One per bean, shared by everyone. This is a separate choice: DI would work the same way with a fresh instance for each class that asks. |
+| **Bean** | *Was* verwaltet Spring? | Jedes Objekt, das der Container erzeugt hat und behält. `GreetingService` und `HelloController` sind Beans. Ein `String`, der in einer Methode entsteht, ist keine. |
+| **Dependency Injection** | *Wie* kommt eine Klasse an die Objekte, die sie braucht? | Sie werden von aussen hineingereicht, meist über den Konstruktor. Die Klasse ruft nicht selbst `new` auf. |
+| **Inversion of Control** | *Wer* hat das Sagen? | Das Framework, nicht der eigene Code. Es erzeugt die Objekte, verbindet sie und ruft den eigenen Code im richtigen Moment auf. |
+| **Singleton-Scope** | *Wie viele* Instanzen gibt es? | Eine pro Bean, die sich alle teilen. Das ist eine eigene Entscheidung: DI würde genauso funktionieren, wenn jede Klasse eine frische Instanz bekäme. |
 
-IoC is the general principle; DI is the most visible example of it. Another example you'll meet in chapter 2: you never call `hello(...)` yourself. Spring calls it when a request arrives. That's control inverted too ("don't call us, we'll call you").
+IoC ist das allgemeine Prinzip, DI sein bekanntestes Beispiel. Ein zweites folgt in den Schritten: Die Methode `hello(...)` wird im eigenen Code nirgends aufgerufen. Das übernimmt Spring, sobald ein Request eintrifft.
 
-So "passing one object around without creating it many times" describes two ideas at once: *handing it in* is DI, *only one exists* is singleton scope. Keep them apart.
+Der Satz «Ein Objekt wird herumgereicht, statt es ständig neu zu erzeugen» vermischt also zwei Dinge. Das *Herumreichen* ist DI, dass es *nur eines davon* gibt, ist Singleton-Scope. Im Interview lohnt es sich, beides sauber zu trennen.
 
-Things to remember:
-- **Stereotype annotations:** `@Component` is the generic one. `@Service`, `@Repository` and `@Controller`/`@RestController` do the same thing (and a bit more), and they also say what the class is for. The table below compares them.
-- **Constructor injection** is the standard. When a class has exactly one constructor, Spring uses it automatically; `@Autowired` isn't needed. Fields can be `final`, and tests can call the constructor directly.
-- **`@Bean`:** for classes you didn't write and can't annotate (a third-party client, for example), write a method in a `@Configuration` class that builds the object. Spring registers what it returns as a bean.
-- **Scope:** by default each bean is a **singleton**: one instance shared by the whole app and by every request at the same time. Don't keep per-request data in a bean's fields, or two users will overwrite each other.
+**Das Wichtigste in Kürze:**
+
+- **Stereotype-Annotationen:** `@Component` ist die allgemeine. `@Service`, `@Repository` und `@Controller`/`@RestController` leisten dasselbe, teils noch etwas mehr, und zeigen zusätzlich, wozu die Klasse dient. Der Vergleich folgt weiter unten.
+- **Constructor Injection** ist der Standard. Hat eine Klasse genau einen Konstruktor, verwendet Spring ihn automatisch, `@Autowired` ist überflüssig. Felder können `final` sein, und Tests rufen den Konstruktor direkt auf.
+- **`@Bean`** ist für fremde Klassen gedacht, die sich nicht annotieren lassen, etwa den Client eines Drittanbieters. Eine Methode in einer `@Configuration`-Klasse baut das Objekt, und Spring registriert den Rückgabewert als Bean.
+- **Scope:** Standardmässig ist jede Bean ein **Singleton**, also eine Instanz für die ganze App und für alle Requests gleichzeitig. Daten eines einzelnen Requests haben in ihren Feldern nichts verloren, sonst überschreiben sich zwei Benutzer gegenseitig.
 
 ```
-request from user A ──┐
-request from user B ──┼──► the one GreetingService instance (shared, so no per-user fields)
-request from user C ──┘
+Request von User A ──┐
+Request von User B ──┼──► die eine GreetingService-Instanz (geteilt, also keine Felder pro User)
+Request von User C ──┘
 ```
 
-**The stereotype annotations compared.** All five make a class a bean that component scanning finds. They differ in what Spring adds on top:
+**Die Stereotype-Annotationen im Vergleich.** Alle fünf machen eine Klasse zur Bean, die beim Component Scanning gefunden wird. Sie unterscheiden sich darin, was Spring zusätzlich tut:
 
-| Annotation | Put it on | What it adds to `@Component` | In this app |
+| Annotation | Gehört auf | Was sie über `@Component` hinaus tut | In dieser App |
 |---|---|---|---|
-| `@Component` | any class Spring should manage that fits no other role: a helper, a mapper, a scheduled job | nothing: it's the base the others are built on | not used |
-| `@Service` | business logic: the rules ("no duplicate words") | nothing in behaviour. It only documents the layer, for readers and for tools | `GreetingService`, `WordService` |
-| `@Repository` | a class that talks to the database itself | **exception translation**: database errors (`SQLException`, Hibernate exceptions) are rethrown as Spring's `DataAccessException` types, so callers don't depend on the database library | none needed: Spring Data creates `WordRepository` from the interface (chapter 4) and adds the translation itself |
-| `@Controller` | a web controller that returns **HTML pages** | Spring MVC registers its `@GetMapping`/`@PostMapping` methods as routes. A method's return value is the **name of a template** to render (`"words/list"`) | not used: this app has no server-rendered pages |
-| `@RestController` | a web controller for a **JSON API** | `@Controller` + `@ResponseBody`: the return value is the **response body**, turned into JSON by Jackson | `HelloController`, `WordController` |
+| `@Component` | jede Klasse, die Spring verwalten soll und die in keine andere Rolle passt: Helfer, Mapper, geplante Jobs | nichts, sie ist die Basis der anderen | nicht verwendet |
+| `@Service` | Geschäftslogik, also die Regeln («keine doppelten Wörter») | am Verhalten nichts. Sie benennt nur die Schicht, für Menschen und für Tools | `GreetingService`, `WordService` |
+| `@Repository` | eine Klasse, die selbst mit der Datenbank spricht | **Exception Translation**: Datenbankfehler (`SQLException`, Hibernate-Exceptions) kommen als `DataAccessException`-Typen von Spring heraus. Der aufrufende Code bleibt so unabhängig von der Datenbank-Library | nicht nötig: Spring Data erzeugt `WordRepository` aus dem Interface (Kapitel 4) und übersetzt die Exceptions selbst |
+| `@Controller` | einen Web-Controller, der **HTML-Seiten** liefert | Spring MVC registriert die `@GetMapping`- und `@PostMapping`-Methoden als Routen. Der Rückgabewert ist der **Name eines Templates** (`"words/list"`) | nicht verwendet, die App rendert keine Seiten auf dem Server |
+| `@RestController` | einen Web-Controller für eine **JSON API** | `@Controller` + `@ResponseBody`: Der Rückgabewert ist der **Response Body**, den Jackson in JSON umwandelt | `HelloController`, `WordController` |
 
-In code, each one is literally annotated with the one above it: open `@Service` in your IDE and you'll see `@Component` on it. That's why `@ComponentScan` finds all of them. Using `@Component` everywhere would still work, except for the `@Repository` and `@Controller` features, but the specific names tell the reader which layer a class belongs to.
+In der IDE lässt sich das nachprüfen: Über der Definition von `@Service` steht tatsächlich `@Component`. Deshalb findet der Scan sie alle. Auch mit `@Component` auf jeder Klasse würde fast alles funktionieren, nur die Zusatzfunktionen von `@Repository` und `@Controller` gingen verloren. Die genaueren Namen zeigen beim Lesen aber sofort, zu welcher Schicht eine Klasse gehört.
 
-### Core concept: constructor injection vs field injection
+### Kernkonzept: Constructor Injection oder Field Injection?
 
-Spring can inject in two common ways. **Field injection** puts `@Autowired` on a field:
+Für die Übergabe gibt es zwei gängige Wege. Bei der **Field Injection** steht `@Autowired` auf einem Feld:
 
 ```java
 @RestController
 public class HelloController {
 
 	@Autowired
-	private GreetingService greetingService; // Spring sets this after the object is built
+	private GreetingService greetingService; // setzt Spring erst, wenn das Objekt schon existiert
 }
 ```
 
-**Constructor injection** is what this tutorial uses:
+Bei der **Constructor Injection**, die dieses Tutorial verwendet, kommt alles über den Konstruktor:
 
 ```java
 @RestController
@@ -124,24 +130,24 @@ public class HelloController {
 }
 ```
 
-Field injection is *shorter*, which is why it's tempting. Constructor injection wins anyway:
+Field Injection braucht weniger Code und wirkt deshalb verlockend. Trotzdem spricht fast alles für den Konstruktor:
 
-| | Field injection | Constructor injection |
+| | Field Injection | Constructor Injection |
 |---|---|---|
-| **`final` fields** | impossible: Java requires a `final` field to be set in the constructor, and Spring sets this one *later* | yes: the field can never be reassigned or left empty |
-| **Tests without Spring** | `new HelloController()` gives an object whose field is `null`; you need Spring or reflection to fill it | `new HelloController(new FakeGreetingService())`: plain Java, no container, fast |
-| **Seeing the dependencies** | hidden among the fields | the constructor is the list of everything the class needs. A constructor with 8 parameters is a visible warning that the class does too much |
-| **Missing dependency** | the object can exist half-built, with a `null` field that fails later | the object can't be created without its dependencies |
+| **`final`-Felder** | unmöglich: Java verlangt, dass ein `final`-Feld im Konstruktor gesetzt wird, und Spring kommt hier erst *danach* | ja, das Feld kann nie neu belegt werden oder leer bleiben |
+| **Tests ohne Spring** | `new HelloController()` liefert ein Objekt, dessen Feld `null` ist. Zum Füllen sind Spring oder Reflection nötig | `new HelloController(new FakeGreetingService())`: pures Java, kein Container, schnell |
+| **Sichtbare Abhängigkeiten** | versteckt zwischen den anderen Feldern | der Konstruktor listet alles auf, was die Klasse braucht. Stehen dort 8 Parameter, ist sie offensichtlich für zu vieles zuständig |
+| **Fehlende Abhängigkeit** | das Objekt kann unvollständig existieren, der Fehler durch `null` zeigt sich erst später | ohne Abhängigkeiten entsteht das Objekt gar nicht erst |
 
-In TypeScript terms: constructor injection is like a function that takes all its inputs as parameters; field injection is like a function that reads globals someone promised to set.
+Auf TypeScript übertragen: Constructor Injection gleicht einer Funktion, die alles Nötige als Parameter erhält. Field Injection gleicht einer Funktion, die globale Variablen liest und darauf vertraut, dass sie jemand rechtzeitig gesetzt hat.
 
-### Core concept: `@Component` vs `@Bean`
+### Kernkonzept: `@Component` oder `@Bean`?
 
-Both produce a bean. The difference is **where the annotation goes**, and that depends on whether you can edit the class.
+In beiden Fällen entsteht eine Bean. Der Unterschied liegt darin, **wo die Annotation steht**, und das hängt davon ab, ob sich die Klasse bearbeiten lässt.
 
-**`@Component` (or `@Service` etc.) goes on a class you wrote.** Component scanning finds the class and Spring calls its constructor.
+**`@Component` (oder `@Service` usw.) steht auf einer selbst geschriebenen Klasse.** Der Scan findet sie, Spring ruft ihren Konstruktor auf.
 
-**`@Bean` goes on a method**, inside a `@Configuration` class, for objects whose class you *can't* annotate: it comes from the JDK or a library. You write the code that builds the object; Spring calls the method once and keeps what it returns as a bean.
+**`@Bean` steht auf einer Methode** in einer `@Configuration`-Klasse. Dieser Weg ist für Objekte gedacht, deren Klasse sich *nicht* annotieren lässt, weil sie aus dem JDK oder einer Library stammt. Die Methode baut das Objekt, Spring ruft sie einmal auf und behält das Ergebnis als Bean.
 
 ```java
 package io.mugen.huayuan.config;
@@ -154,66 +160,66 @@ import org.springframework.context.annotation.Configuration;
 public class TimeConfig {
 
 	@Bean
-	public Clock clock() { // java.time.Clock is in the JDK: you can't add @Component to it
+	public Clock clock() { // java.time.Clock gehört zum JDK, @Component geht dort nicht
 		return Clock.systemDefaultZone();
 	}
 }
 ```
 
-Any bean can now ask for a `Clock` in its constructor, exactly as it asks for `GreetingService`. (This is useful later: the SRS needs "now" to decide which cards are due, and a test can pass a fixed `Clock` instead.)
+Jede Bean kann nun in ihrem Konstruktor eine `Clock` verlangen, genau wie einen `GreetingService`. Später wird das nützlich: Der Spaced-Repetition-Teil muss die aktuelle Zeit kennen, um fällige Karten zu finden. Im Test tritt eine `Clock` an ihre Stelle, die stillsteht.
 
 ```
 @Component / @Service                     @Bean
 ──────────────────────                    ─────────────────────────────
-on: your own class                        on: a method in a @Configuration class
-found by: component scanning              found by: Spring calling the method
-built by: Spring calls the constructor    built by: your code in the method
-use for: services, controllers, ...       use for: JDK / library classes, or objects
-                                          that need custom setup code
+steht auf: einer eigenen Klasse           steht auf: einer Methode in @Configuration
+gefunden:  per Component Scanning         gefunden:  Spring ruft die Methode auf
+gebaut:    Spring ruft den Konstruktor    gebaut:    eigener Code in der Methode
+für:       Services, Controller, ...      für:       Klassen aus JDK und Libraries oder
+                                                     Objekte mit eigenem Setup-Code
 ```
 
-`@Bean` methods are also the natural place when building the object takes more than a constructor call: reading several properties, choosing an implementation, setting options on a library client.
+`@Bean`-Methoden eignen sich auch, wenn ein blosser Konstruktoraufruf nicht genügt: wenn mehrere Properties zu lesen sind, zwischen Implementierungen gewählt oder ein Library-Client eingestellt werden muss.
 
-### Core concept: bean scopes, and why singletons must not hold state
+### Kernkonzept: Bean-Scopes, oder warum Anna plötzlich Ben heisst
 
-A bean's **scope** says how many instances Spring creates and how long each lives:
+Der **Scope** einer Bean legt fest, wie viele Instanzen Spring erzeugt und wie lange sie leben:
 
-| Scope | Instances | Set with |
+| Scope | Instanzen | Einstellung |
 |---|---|---|
-| **singleton** (default) | one for the whole application | nothing |
-| **prototype** | a new one every time the bean is injected or requested | `@Scope("prototype")` |
-| **request** | one per HTTP request | `@RequestScope` |
-| **session** | one per user's HTTP session | `@SessionScope` |
+| **singleton** (Standard) | eine für die ganze Anwendung | keine nötig |
+| **prototype** | jedes Mal eine neue, wenn die Bean injiziert oder angefordert wird | `@Scope("prototype")` |
+| **request** | eine pro HTTP-Request | `@RequestScope` |
+| **session** | eine pro HTTP-Session eines Users | `@SessionScope` |
 
-You'll use singleton almost always; this app needs nothing else.
-
-**Why a singleton must not keep per-request data in its fields.** Tomcat handles requests on many threads at once, and they all use the *same* instance. Imagine this (wrong) version of `GreetingService`:
+Fast immer ist Singleton richtig, auch diese App braucht nichts anderes. Eine Falle gibt es allerdings. Tomcat bearbeitet Requests auf vielen Threads gleichzeitig, und alle verwenden *dieselbe* Instanz. Die folgende Version ist deshalb falsch:
 
 ```java
 @Service
 public class GreetingService {
 
-	private String currentName; // ❌ one field, shared by every request
+	private String currentName; // ❌ ein Feld, das sich alle Requests teilen
 
 	public String greet(String name) {
 		this.currentName = name;
-		// ... a few microseconds pass ...
+		// ... ein paar Mikrosekunden vergehen ...
 		return "Hello, " + currentName + "!";
 	}
 }
 ```
 
 ```
-time ──────────────────────────────────────────────────────────────►
-thread A:  currentName = "Anna" ............ return "Hello, " + currentName  →  "Hello, Ben!" ❌
-thread B:            currentName = "Ben" ... return "Hello, " + currentName  →  "Hello, Ben!"
+Zeit ──────────────────────────────────────────────────────────────►
+Thread A:  currentName = "Anna" ............ return "Hello, " + currentName  →  "Hello, Ben!" ❌
+Thread B:            currentName = "Ben" ... return "Hello, " + currentName  →  "Hello, Ben!"
 ```
 
-User B's write lands between A's write and A's read, so Anna is greeted as Ben. With real data (whose cards are due, whose answer is being graded), this mixes up users. The rule: a singleton's fields hold only **things that don't change per request** (other beans, configuration like `greeting`), ideally `final`. Per-request data lives in method parameters and local variables, which each thread has its own copy of.
+Bens Name wird genau zwischen Annas Schreib- und Lesezugriff gespeichert, und schon wird Anna als Ben begrüsst. Hier ist das bloss peinlich. Bei echten Daten (wessen Karten sind fällig, wessen Antwort wird bewertet) geraten die Konten zweier Menschen durcheinander. Besonders tückisch: Solange nur eine Person die App benutzt, fällt der Fehler praktisch nie auf.
 
-### Core concept: when two beans match one type
+Daher die Regel: In die Felder eines Singletons gehört nur, **was sich von Request zu Request nicht ändert**, also andere Beans oder Konfiguration wie `greeting`, am besten `final`. Alles, was zu einem einzelnen Request gehört, steht in Parametern und lokalen Variablen. Davon hat jeder Thread seine eigenen.
 
-Injection is **by type**: `HelloController(GreetingService s)` means "give me the bean whose type is `GreetingService`". That's simple when there's exactly one. Now suppose you introduce an interface with two implementations:
+### Kernkonzept: Zwei Beans für denselben Typ
+
+Injiziert wird **nach Typ**: `HelloController(GreetingService s)` verlangt die Bean vom Typ `GreetingService`. Solange es genau eine gibt, ist die Sache klar. Was aber, wenn ein Interface zwei Implementierungen hat?
 
 ```java
 public interface Greeter { String greet(String name); }
@@ -223,11 +229,11 @@ public interface Greeter { String greet(String name); }
 
 @RestController
 public class HelloController {
-	public HelloController(Greeter greeter) { ... } // which one?
+	public HelloController(Greeter greeter) { ... } // welcher denn?
 }
 ```
 
-Spring refuses to guess. **The app fails at startup** with:
+Spring rät nicht. **Die App bricht den Start ab** und meldet:
 
 ```
 Parameter 0 of constructor in io.mugen.huayuan.hello.HelloController required a single bean, but 2 were found:
@@ -235,91 +241,93 @@ Parameter 0 of constructor in io.mugen.huayuan.hello.HelloController required a 
 	- englishGreeter: defined in file [.../EnglishGreeter.class]
 ```
 
-Failing at startup is a feature: you learn about the ambiguity immediately, not when the first request arrives. Ways to fix it:
+Das ist Absicht und durchaus ein Vorteil: Die Mehrdeutigkeit fällt schon beim Start auf und nicht erst beim ersten Request. Es gibt drei Auswege:
 
-1. **`@Primary`** on one implementation: "use this one unless told otherwise".
+1. **`@Primary`** kennzeichnet eine Implementierung als Standard, der überall gilt, wo nichts anderes verlangt wird.
 
    ```java
    @Primary
    @Service public class EnglishGreeter implements Greeter { ... }
    ```
 
-2. **`@Qualifier`** on the injection point: choose by **bean name**. A bean's default name is its class name with a lowercase first letter (`chineseGreeter`).
+2. **`@Qualifier`** an der Stelle, an der injiziert wird, wählt über den **Bean-Namen**. Ohne eigene Angabe ist das der Klassenname mit kleinem Anfangsbuchstaben (`chineseGreeter`).
 
    ```java
    public HelloController(@Qualifier("chineseGreeter") Greeter greeter) { ... }
    ```
 
-3. **Ask for all of them**: `List<Greeter> greeters` receives every implementation. Useful when you really want each one, for example a list of validation rules to run in turn.
+3. **Alle nehmen:** `List<Greeter> greeters` erhält sämtliche Implementierungen. Das ist praktisch, wenn wirklich alle gebraucht werden, zum Beispiel eine Liste von Prüfregeln, die nacheinander laufen.
 
-`@Primary` sets a default for the whole app; `@Qualifier` picks one at a single injection point and wins over `@Primary`.
+`@Primary` gilt für die ganze App. `@Qualifier` gilt an einer einzelnen Stelle und hat dort Vorrang.
 
-*Side note:* if the constructor parameter happens to be named like a bean (`Greeter chineseGreeter`), Spring uses that name as a tie-breaker and the error disappears. That works, but it's fragile (renaming a variable changes behaviour), so prefer an explicit `@Primary` or `@Qualifier`.
+*Am Rande:* Heisst der Konstruktorparameter zufällig wie eine Bean (`Greeter chineseGreeter`), entscheidet Spring anhand dieses Namens, und der Fehler verschwindet. Verlässlich ist das nicht, denn dann ändert schon das Umbenennen einer Variable das Verhalten. Ein ausdrückliches `@Primary` oder `@Qualifier` ist die bessere Wahl.
 
-### Core concept: auto-configuration
+### Kernkonzept: Auto-Configuration
 
-`HuaYuanApplication` has one annotation, `@SpringBootApplication`, which combines three:
+`HuaYuanApplication` trägt eine einzige Annotation, `@SpringBootApplication`. In ihr stecken drei:
 
-- `@ComponentScan`: scan this package (`io.mugen.huayuan`) **and its sub-packages** for components. A class outside that package tree is never found.
-- `@Configuration`: this class may declare `@Bean` methods.
-- `@EnableAutoConfiguration`: turn on Spring Boot's defaults.
+- `@ComponentScan` durchsucht dieses Package (`io.mugen.huayuan`) **und alle Unterpackages** nach Components.
+- `@Configuration` erlaubt der Klasse, selbst `@Bean`-Methoden zu enthalten. (Genau genommen steht dort `@SpringBootConfiguration`, eine Spezialform davon.)
+- `@EnableAutoConfiguration` schaltet die Voreinstellungen von Spring Boot ein.
 
-It isn't a wrapper around your classes: it's just these three annotations combined into one, on one class. The class's **package** matters, because that's where scanning starts:
+Die Annotation umhüllt die anderen Klassen nicht, sie fasst nur drei Annotationen zusammen. Entscheidend ist das **Package**, in dem die Klasse liegt, denn dort beginnt die Suche:
 
 ```
-io.mugen.huayuan                     ← HuaYuanApplication lives here: scanning starts here
+io.mugen.huayuan                     ← hier wohnt HuaYuanApplication: hier beginnt der Scan
 ├── HuaYuanApplication
 ├── hello
-│   ├── GreetingService              ✅ found (sub-package)
-│   └── HelloController              ✅ found
-└── words
-    └── WordService                  ✅ found
+│   ├── GreetingService              ✅ gefunden (Unterpackage)
+│   └── HelloController              ✅ gefunden
+└── word
+    └── WordService                  ✅ gefunden
 io.mugen.tools
-└── PinyinHelper (@Component)        ❌ never scanned: not a bean
+└── PinyinHelper (@Component)        ❌ nie gescannt: keine Bean
 ```
 
-A class outside the tree causes no error by itself: Spring simply never sees it, so it never becomes a bean. The error comes when another bean asks for it in its constructor. Startup then fails with:
+Eine Klasse ausserhalb dieses Baums löst für sich genommen keinen Fehler aus. Spring bemerkt sie schlicht nicht. Zum Fehler kommt es erst, wenn eine andere Bean sie im Konstruktor verlangt:
 
 ```
 Parameter 0 of constructor in io.mugen.huayuan.hello.HelloController
 required a bean of type 'io.mugen.tools.PinyinHelper' that could not be found.
 ```
 
-You can still *import* and `new` that class like any Java class; it just isn't managed or injected. This is also why the `package` line must match the folder: a `GreetingService` that declares the wrong package ends up somewhere other than you think.
+Importieren und mit `new` erzeugen lässt sich die Klasse weiterhin wie jede andere. Sie wird nur nicht verwaltet und nicht injiziert. Aus demselben Grund muss die `package`-Zeile zum Ordner passen, sonst landet ein `GreetingService` unbemerkt am falschen Ort.
 
-**Auto-configuration** is how Boot sets things up without your help. It's a large set of conditional configurations, each with a rule such as "if Tomcat is on the classpath and nobody has defined a web server yet, create one" or "if a database driver is on the classpath, create a connection pool". Adding a dependency to `build.gradle` is therefore what switches a feature on. If you define your own bean of the same type, Boot backs off and uses yours.
+**Und woher kommt nun der Webserver?** Auto-Configuration ist eine grosse Sammlung von Konfigurationen, die an Bedingungen geknüpft sind. Zum Beispiel: Liegt Tomcat auf dem Classpath und ist noch kein Webserver definiert, wird einer erzeugt. Oder: Ist ein Datenbanktreiber vorhanden, wird ein Connection Pool angelegt. Eine neue Dependency in `build.gradle` schaltet deshalb ein ganzes Feature ein. Gibt es bereits eine eigene Bean desselben Typs, verwendet Boot in aller Regel diese.
 
 ```
-on the classpath (build.gradle)     auto-configuration rule              result
-spring-boot-starter-webmvc     ──►  "Tomcat here, no server defined?" ──► Tomcat on :8080
-a database driver (H2)         ──►  "driver here, no pool defined?"   ──► a connection pool
-your own @Bean of that type    ──►  "a bean already exists"           ──► Boot backs off
+auf dem Classpath (build.gradle)    Regel                                   Ergebnis
+spring-boot-starter-webmvc     ──►  «Tomcat da, kein Server definiert?» ──► Tomcat auf :8080
+ein Datenbanktreiber (H2)      ──►  «Treiber da, kein Pool definiert?»  ──► ein Connection Pool
+eigene @Bean dieses Typs       ──►  «Bean gibt es schon»                ──► Boot erzeugt keine
 ```
 
-So Boot decides **whether** to configure something from two facts: what's on the classpath, and which beans already exist. You have two levers to change the result, and they do different things:
+Boot stützt sich also auf zwei Fragen: Was liegt auf dem Classpath? Welche Beans gibt es schon? Daraus ergeben sich zwei Möglichkeiten, einzugreifen:
 
-| Lever | What it does | Example |
+| Möglichkeit | Was er bewirkt | Beispiel |
 |---|---|---|
-| **Properties** (`application.properties`) | *tune* the bean Boot creates. Boot still builds it, with your settings | `server.port=9090` keeps Boot's Tomcat, on another port |
-| **Your own bean** (`@Bean` or `@Component`) | *replace* Boot's bean. Its rule sees one exists and skips | your own `ObjectMapper` bean replaces Boot's Jackson setup |
+| **Properties** (`application.properties`) | sie *justieren* die Bean von Boot. Boot baut sie weiterhin, aber mit den eigenen Werten | `server.port=9090` behält Boots Tomcat, nur auf einem anderen Port |
+| **Eigene Bean** (`@Bean` oder `@Component`) | sie *ersetzt* Boots Bean. Die Regel sieht, dass es schon eine gibt, und überspringt | eine eigene `JsonMapper`-Bean ersetzt die JSON-Einstellungen von Boot |
 
-And to turn a feature off entirely, remove its dependency from `build.gradle`: without the library on the classpath, the rule never fires.
+Um ein Feature ganz auszuschalten, wird seine Dependency aus `build.gradle` entfernt. Ohne Library auf dem Classpath ist die Bedingung nie erfüllt.
 
-To see what Boot decided, start the app with `--debug` (`./gradlew bootRun --args='--debug'`). The log then prints a *condition evaluation report*: each auto-configuration, whether it matched, and why.
+Wie Boot entschieden hat, zeigt ein Start mit `--debug` (`./gradlew bootRun --args='--debug'`). Im Log steht dann der *Condition Evaluation Report*: jede Auto-Configuration, ob ihre Bedingungen erfüllt waren und warum.
 
-**Configuration values** live in `src/main/resources/application.properties`. Spring reads them at startup, and `@Value("${some.key}")` injects one into a bean. Any value can be overridden by an environment variable (`HUAYUAN_GREETING=Hi`) or a command-line argument, much like `process.env`.
+**Konfigurationswerte** stehen in `src/main/resources/application.properties`. Spring liest sie beim Start, und `@Value("${some.key}")` übergibt einen davon an eine Bean. Jeder Wert lässt sich per Umgebungsvariable (`HUAYUAN_GREETING=Hi`) oder Kommandozeilenargument überschreiben, ganz ähnlich wie mit `process.env`.
 
-### Steps
+### Schritte
 
-1. Open `backend/src/main/java/io/mugen/huayuan/HuaYuanApplication.java` and read it. It's the whole app.
-2. Add a property to `backend/src/main/resources/application.properties`:
+Genug Theorie, jetzt wird gebaut.
+
+1. `backend/src/main/java/io/mugen/huayuan/HuaYuanApplication.java` öffnen und lesen. Das ist die ganze App.
+2. In `backend/src/main/resources/application.properties` eine Property ergänzen:
 
    ```properties
    spring.application.name=huayuan
    huayuan.greeting=Hello
    ```
 
-3. Create `hello/GreetingService.java` (next to `HuaYuanApplication.java`, in a new `hello` package):
+3. `hello/GreetingService.java` anlegen, in einem neuen Package `hello` neben `HuaYuanApplication.java`:
 
    ```java
    package io.mugen.huayuan.hello;
@@ -342,7 +350,7 @@ To see what Boot decided, start the app with `--debug` (`./gradlew bootRun --arg
    }
    ```
 
-4. Create `hello/HelloController.java`:
+4. `hello/HelloController.java` anlegen:
 
    ```java
    package io.mugen.huayuan.hello;
@@ -356,7 +364,7 @@ To see what Boot decided, start the app with `--debug` (`./gradlew bootRun --arg
 
    	private final GreetingService greetingService;
 
-   	public HelloController(GreetingService greetingService) { // injected by Spring
+   	public HelloController(GreetingService greetingService) { // liefert Spring
    		this.greetingService = greetingService;
    	}
 
@@ -370,28 +378,32 @@ To see what Boot decided, start the app with `--debug` (`./gradlew bootRun --arg
    }
    ```
 
-   The record is turned into JSON automatically by Jackson.
+   Den Record wandelt Jackson automatisch in JSON um.
 
-### What happens when you run it
+### Was beim Start passiert
 
-1. `./gradlew bootRun` compiles the code and calls `main`, which calls `SpringApplication.run(...)`.
-2. Spring scans `io.mugen.huayuan` and finds `GreetingService` (`@Service`) and `HelloController` (`@RestController`).
-3. It creates `GreetingService` first, reading `huayuan.greeting` from the properties. Then it creates `HelloController` and passes the service into its constructor.
-4. Auto-configuration sees Spring MVC and Tomcat on the classpath, so it starts Tomcat on port 8080 and registers your controller's routes.
-5. A request to `/api/hello?name=Guillaume` reaches `hello(...)`. Spring fills `name` from the query string and converts the returned `Greeting` record to JSON.
+Jetzt lässt sich das Rätsel vom Anfang auflösen:
 
-**About Gradle:** `build.gradle` is the backend's `package.json`. It lists the dependencies and the build plugins. `./gradlew` is a small script committed with the project that downloads the right Gradle version and runs it, the way `npx` runs a pinned tool. Common tasks: `bootRun` (start), `test`, `build` (creates a runnable jar in `build/libs/`). After you edit `build.gradle`, reload the Gradle project in your IDE so it sees the new dependencies.
+1. `./gradlew bootRun` kompiliert den Code und ruft `main` auf, und `main` ruft `SpringApplication.run(...)` auf.
+2. Spring durchsucht `io.mugen.huayuan` und findet `GreetingService` (`@Service`) und `HelloController` (`@RestController`).
+3. Zuerst entsteht der `GreetingService`, mit `huayuan.greeting` aus den Properties. Danach entsteht der `HelloController` und erhält den Service über den Konstruktor.
+4. Die Auto-Configuration findet Spring MVC und Tomcat auf dem Classpath, startet Tomcat auf Port 8080 und registriert die Routen des Controllers.
+5. Ein Request an `/api/hello?name=Guillaume` landet bei `hello(...)`. Spring füllt `name` aus dem Query-String und wandelt den zurückgegebenen `Greeting`-Record in JSON um.
 
-**Why the progress bar stops at about 80%:** Gradle counts *tasks*. Compiling finishes in seconds, but `bootRun` is the task that *is* your running app, so it only ends when the app stops. While the server is up, Gradle shows something like `80% EXECUTING > :bootRun`. That's normal, like `npm start` keeping the terminal busy. The app is ready once the log shows `Started HuaYuanApplication`; stop it with Ctrl+C.
+**Kurz zu Gradle:** `build.gradle` ist die `package.json` des Backends, mit Dependencies und Build-Plugins. `./gradlew` ist ein kleines Skript, das mit im Repo liegt. Es lädt die passende Gradle-Version und führt sie aus, so wie `npx` ein Tool in fester Version startet. Die üblichen Tasks sind `bootRun` (starten), `test` und `build` (erzeugt ein lauffähiges JAR in `build/libs/`). Nach jeder Änderung an `build.gradle` muss das Gradle-Projekt in der IDE neu geladen werden, damit sie die neuen Dependencies kennt.
+
+**Warum bleibt der Fortschritt bei etwa 80 % stehen?** Das ist kein Fehler. Gradle zählt *Tasks*, und `bootRun` ist die laufende App selbst. Dieser Task endet also erst mit der App. Solange der Server läuft, steht dort etwa `80% EXECUTING > :bootRun`, so wie auch `npm start` das Terminal belegt. Bereit ist die App, sobald im Log `Started HuaYuanApplication` erscheint. Mit Ctrl+C wird sie beendet.
 
 ```
 ./gradlew bootRun
   compileJava ─► processResources ─► classes ─► bootRun ════════════════════════► Ctrl+C
-  └──────────── a few seconds ─────────────┘    └───────── your app runs here ─────────┘
-                                                Gradle shows "80% EXECUTING > :bootRun"
+  └──────────── ein paar Sekunden ─────────┘    └───────── hier läuft die App ────────┘
+                                                Gradle zeigt "80% EXECUTING > :bootRun"
 ```
 
 ### Check
+
+Der `curl` gehört in ein zweites Terminal, das erste ist mit dem Server beschäftigt.
 
 ```bash
 cd backend && ./gradlew bootRun
@@ -400,24 +412,25 @@ curl "localhost:8080/api/hello?name=Guillaume"    # {"message":"Hello, Guillaume
 
 ### Quiz 1
 
-1. What is dependency injection, and what does Inversion of Control mean?
-- Dependency injection is an initialized object passed from outside
-- Inversion of Control is when the Components are not in charge of themselves. In Spring it means the Framework is in charge of initializing
-2. Why is constructor injection preferred over field injection (`@Autowired` on a field)? Give at least two reasons.
-- The constructor is clearly passed on in the code and has the option to initialize itself. Also seeing the constructor means more control over the object.
-- Less boilerplate and Spring magic
-3. What does `@SpringBootApplication` do? What happens to a class placed *outside* its package?
-- It puts all Components into a Wrapper. Putting it outside would not allow me to access the other classes
-4. How does auto-configuration decide what to configure? How do you override it?
-- What is configured in application.properties overwrites the spring boot defaults
-5. `@Component` vs `@Bean`: when do you use which?
-- Component is on Class level, Beans can be used on Method level where it keeps the return value as Instance
-6. What is the default scope of a bean? Name another scope. Why must a singleton service avoid mutable fields?
-- Default scope is the entire spring context (so the whole application)
-- Singleton should not be mutable because that makes testing harder and can bring instability
-7. Two beans implement the same interface. What happens when you inject the interface, and what are two ways to fix it?
-- This wouldn't work because Spring is looking for an unique identifier
-- Fixable by using @Primary on the default or @Qualifier to give an unique name
+1. Was ist Dependency Injection, und was bedeutet Inversion of Control?
+   - Dependency injection is an initialized object passed from outside
+   - Inversion of Control is when the Components are not in charge of themselves. In Spring it means the Framework is in charge of initializing
+2. Warum ist Constructor Injection der Field Injection (`@Autowired` auf einem Feld) vorzuziehen? Mindestens zwei Gründe.
+   - The constructor is clearly passed on in the code and has the option to initialize itself. Also seeing the constructor means more control over the object.
+   - Less boilerplate and Spring magic
+3. Was macht `@SpringBootApplication`? Was passiert mit einer Klasse, die *ausserhalb* ihres Packages liegt?
+   - It puts all Components into a Wrapper. Putting it outside would not allow me to access the other classes
+4. Wie entscheidet die Auto-Configuration, was sie konfiguriert? Wie lässt sich das übersteuern?
+   - What is configured in application.properties overwrites the spring boot defaults
+5. `@Component` oder `@Bean`: Wann passt was?
+   - Component is on Class level, Beans can be used on Method level where it keeps the return value as Instance
+6. Welchen Scope hat eine Bean standardmässig, und welche gibt es sonst noch? Warum sollte ein Singleton-Service keine veränderlichen Felder haben?
+   - Default scope is the entire spring context (so the whole application)
+   - Singleton should not be mutable because that makes testing harder and can bring instability
+7. Zwei Beans implementieren dasselbe Interface. Was passiert, wenn dieses Interface injiziert wird, und welche zwei Lösungen gibt es?
+   - This wouldn't work because Spring is looking for an unique identifier
+   - Fixable by using @Primary on the default or @Qualifier to give an unique name
 
 ---
 
+**Nächste Folge:** Grüssen kann der Server schon. Als Nächstes lernt er Vokabeln, allen voran 茶. Weiter mit [Kapitel 2: Eine REST API](02-a-rest-api.md).

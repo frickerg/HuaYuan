@@ -1,133 +1,142 @@
-## Chapter 4: Persistence with JPA and Flyway
+## Kapitel 4: Persistenz mit JPA und Flyway
 
-This chapter has the most interview questions, so take your time with it.
+**Was bisher geschah:** Die API ist höflich, prüft ihre Eingaben und vergisst bei jedem Neustart alles, was sie gelernt hat.
 
-### Core concept: the ORM stack
+**In dieser Folge:** Die Wörter ziehen aus dem Arbeitsspeicher in eine Datenbank um, und der Controller merkt nichts davon. Zu keinem anderen Kapitel gibt es so viele Interviewfragen. Es lohnt sich, langsam vorzugehen und zwischen den Konzepten Pausen einzulegen.
 
-Three names come up together, and interviewers like to check that you can tell them apart:
+### Kernkonzept: Drei Namen, die zusammengehören
 
-- **JPA** (Jakarta Persistence) is a *specification*: a set of interfaces and annotations (`@Entity`, `@Id`, `EntityManager`) describing how Java objects map to tables. It contains no working code.
-- **Hibernate** is the *implementation* of JPA that does the actual work: it generates the SQL, runs it, and turns rows into objects. Think of Prisma's or TypeORM's engine.
-- **Spring Data JPA** sits on top and removes the boilerplate. You write a **repository interface**, and Spring generates the class that implements it at startup.
+Drei Namen fallen ständig gemeinsam, und im Interview wird gern geprüft, ob der Unterschied klar ist:
 
-An **entity** is a class mapped to a table: one object per row, one field per column.
+- **JPA** (Jakarta Persistence) ist die *Spezifikation*: Interfaces und Annotationen (`@Entity`, `@Id`, `EntityManager`), die beschreiben, wie Java-Objekte auf Tabellen abgebildet werden. Eine Datenbank fragt JPA allein nicht ab.
+- **Hibernate** ist die *Implementierung*, die die eigentliche Arbeit erledigt: Es erzeugt das SQL, führt es aus und wandelt Zeilen in Objekte um. Vergleichbar mit der Engine von Prisma oder TypeORM.
+- **Spring Data JPA** baut darauf auf und erspart viel Routinecode. Es genügt ein **Repository-Interface**, die Implementierung dazu liefert Spring beim Start.
+
+Eine **Entity** ist eine Klasse, die zu einer Tabelle gehört: ein Objekt pro Zeile, ein Feld pro Spalte.
 
 ```
-your code         wordRepository.existsByHanzi(h)
+eigener Code      wordRepository.existsByHanzi(h)
     │
     ▼
-Spring Data JPA   generates the repository class at startup     convenience layer
-    │ uses
+Spring Data JPA   liefert beim Start die Repository-Klasse      die Komfortschicht
+    │ benutzt
     ▼
-JPA               @Entity, @Id, EntityManager: interfaces only    the specification
-    │ implemented by
+JPA               @Entity, @Id, EntityManager: nur der Vertrag  die Spezifikation
+    │ implementiert von
     ▼
-Hibernate         writes the SQL, turns rows into objects         the engine
+Hibernate         schreibt das SQL, macht aus Zeilen Objekte    die Engine
     │
     ▼
-JDBC driver ──► database (H2 now, PostgreSQL later)
+JDBC-Treiber ──► Datenbank (jetzt H2, später PostgreSQL)
 ```
 
 ```java
-public interface WordRepository extends JpaRepository<Word, Long> { // <entity type, id type>
+public interface WordRepository extends JpaRepository<Word, Long> { // <Typ der Entity, Typ der Id>
 	boolean existsByHanzi(String hanzi);
 }
 ```
 
-From that interface alone you get:
-- **CRUD methods:** `findAll()`, `findById(id)`, `save(entity)`, `deleteById(id)`, `count()` and more.
-- **Derived queries:** Spring reads the method *name*. `existsByHanzi` becomes `select count(*) > 0 from word where hanzi = ?`. `findByPinyinContainingIgnoreCase` works too.
-- **`@Query`:** for anything more complex, write the query yourself in **JPQL**, a SQL dialect that uses entity and field names (`Word`, `w.meaning`) instead of table and column names.
+Mehr als dieses Interface ist nicht nötig. Dafür gibt es:
 
-### Core concept: migrations with Flyway
+- **CRUD-Methoden:** `findAll()`, `findById(id)`, `save(entity)`, `deleteById(id)`, `count()` und mehr.
+- **Derived Queries:** Spring liest den *Namen* der Methode. Aus `existsByHanzi` wird sinngemäss die Abfrage «Gibt es in `word` eine Zeile mit `hanzi = ?`». Auch `findByPinyinContainingIgnoreCase` funktioniert.
+- **`@Query`:** Für kompliziertere Fälle wird die Abfrage selbst geschrieben, und zwar in **JPQL**. Das sieht aus wie SQL, verwendet aber die Namen von Entities und Feldern (`Word`, `w.meaning`) statt die von Tabellen und Spalten.
 
-The database schema is versioned like code. SQL files in `src/main/resources/db/migration` are named `V1__description.sql`, `V2__description.sql` and so on. At startup Flyway checks a history table and runs, in order, the ones that haven't run yet. It's the same idea as Prisma Migrate or knex migrations.
+### Kernkonzept: Flyway, das Logbuch der Datenbank
 
-```
-db/migration/ (in git)            flyway_schema_history (in the database)
-  V1__create_word.sql  ──────────►  1  create word   checksum ok   already ran: skip
-  V2__seed_words.sql   ──────────►  2  seed words    checksum ok   already ran: skip
-  V3__add_tags.sql     ── new ───►  run it now, then add row 3
-
-edit V1 after it ran?  checksum mismatch → Flyway refuses to start
-```
-
-Two rules:
-- **Never edit a migration that has already run** anywhere. Flyway stores a checksum of each one and refuses to start if a file changes. To change the schema, add a new migration.
-- **Flyway owns the schema, not Hibernate.** `spring.jpa.hibernate.ddl-auto=validate` makes Hibernate only *check* that the entities match the tables, and fail at startup if they don't. Hibernate can also create or update tables itself (`create`, `update`), but that's unsafe in production: it can't rename columns or migrate data, and nobody reviews the SQL.
-
-### Core concept: transactions and the persistence context
-
-**`@Transactional`** on a method makes all of its database work one transaction: everything is committed at the end, or everything is rolled back if an exception escapes. On the class, it applies to every public method.
-
-How it works matters, because it's a classic interview question. Spring doesn't inject your `WordService` directly. It injects a **proxy**: a generated object that wraps the service and does `begin transaction → call the real method → commit (or rollback)`. Consequences:
-- A call from **one method of the class to another method of the same class** goes straight to the real object, not through the proxy, so the second method's `@Transactional` is ignored.
-- It only works on public methods of Spring beans.
-- By default it rolls back on unchecked exceptions (`RuntimeException`), **not** on checked ones.
-- `readOnly = true` tells Hibernate and the database that nothing will be written, which lets them skip some work. Here it's the class default, and write methods override it with `@Transactional`.
+Das Datenbankschema wird versioniert wie Code. In `src/main/resources/db/migration` liegen SQL-Dateien namens `V1__description.sql`, `V2__description.sql` und so weiter. Beim Start prüft Flyway in einer Tabelle, welche davon bereits gelaufen sind, und führt die übrigen der Reihe nach aus. Prisma Migrate und knex arbeiten nach demselben Prinzip.
 
 ```
-                   ┌─ proxy, generated by Spring ─┐
-WordController ──► │ begin transaction            │
-                   │ call the real method ────────┼──► WordService.create()
-                   │ commit, or roll back         │          │
+db/migration/ (in Git)            flyway_schema_history (in der Datenbank)
+  V1__create_word.sql  ──────────►  1  create word   Checksumme ok   lief schon: überspringen
+  V2__seed_words.sql   ──────────►  2  seed words    Checksumme ok   lief schon: überspringen
+  V3__add_tags.sql     ── neu ───►  jetzt ausführen, dann Zeile 3 eintragen
+
+V1 nachträglich geändert?  Checksumme passt nicht → Flyway verweigert den Start
+```
+
+Zwei Regeln:
+
+- **Eine Migration, die irgendwo gelaufen ist, wird nie wieder geändert.** Flyway merkt sich von jeder eine Checksumme und verweigert den Start, wenn sich eine Datei geändert hat. Für jede Änderung am Schema kommt eine neue Migration hinzu. In einem Logbuch wird nichts ausradiert, es wird fortgeführt.
+- **Für das Schema ist Flyway zuständig, nicht Hibernate.** Mit `spring.jpa.hibernate.ddl-auto=validate` *prüft* Hibernate nur, ob Entities und Tabellen zusammenpassen, und bricht andernfalls den Start ab. Hibernate könnte Tabellen auch selbst anlegen oder ändern (`create`, `update`). In Produktion ist das gefährlich: Es kann keine Spalten umbenennen und keine Daten migrieren, und niemand hat das SQL vorher geprüft.
+
+### Kernkonzept: Transaktionen und der Stellvertreter
+
+**`@Transactional`** macht aus allen Datenbankzugriffen einer Methode eine einzige Transaktion. Am Ende wird alles übernommen, oder alles wird zurückgerollt, sobald eine Exception aus der Methode nach aussen dringt. Auf der Klasse gilt die Annotation für alle ihre öffentlichen Methoden.
+
+Im Interview wird vor allem gefragt, wie das funktioniert. Injiziert wird nämlich gar nicht der `WordService` selbst, sondern ein **Proxy**, ein generierter Stellvertreter, der den echten Service umhüllt: Transaktion starten, echte Methode aufrufen, Commit oder Rollback. Das hat Folgen:
+
+- Ruft **eine Methode der Klasse eine andere Methode derselben Klasse** auf, geht der Aufruf direkt ans echte Objekt, am Stellvertreter vorbei. Das `@Transactional` der zweiten Methode wird ignoriert.
+- Es funktioniert nur bei Spring-Beans und nur bei Methoden, die der Proxy überschreiben kann, also nie bei `private`. Mit `public` funktioniert es immer. (In älteren Texten steht «nur `public`». Seit Spring 6 gehen bei Klassen-Proxies auch `protected` und package-private.)
+- Zurückgerollt wird standardmässig bei Unchecked Exceptions (`RuntimeException`) und `Error`, **nicht** bei Checked Exceptions.
+- `readOnly = true` teilt Hibernate und der Datenbank mit, dass nichts geschrieben wird, und erspart ihnen damit Arbeit. Hier ist es der Standard für die ganze Klasse, schreibende Methoden überschreiben ihn mit `@Transactional`.
+
+```
+                   ┌─ Proxy, von Spring erzeugt ──┐
+WordController ──► │ Transaktion starten          │
+                   │ echte Methode aufrufen ──────┼──► WordService.create()
+                   │ Commit oder Rollback         │          │
                    └──────────────────────────────┘          │ this.helper()
                                                              ▼
                                                      WordService.helper()
-                                                     a direct call that skips the proxy:
-                                                     its own @Transactional does nothing
+                                                     direkter Aufruf, am Proxy vorbei:
+                                                     das eigene @Transactional bleibt wirkungslos
 ```
 
-During a transaction, Hibernate keeps every entity it has loaded in the **persistence context**, a cache of managed objects. If you change a field of a managed entity, Hibernate notices at commit and writes an `UPDATE` itself (**dirty checking**), without any `save` call.
+Während einer Transaktion merkt sich Hibernate jede geladene Entity im **Persistence Context**, einem Cache verwalteter Objekte. Ändert sich ein Feld einer solchen Entity, bemerkt Hibernate das beim Commit und schreibt das `UPDATE` von selbst, ganz ohne `save`. Das nennt sich **Dirty Checking**.
+
+Ein gedachtes Beispiel (die `Word`-Entity dieser App hat keine Setter):
 
 ```
-inside one @Transactional method        SQL sent          persistence context
-word = repository.findById(7)      ──►  SELECT ...        Word 7 + a snapshot of it
-word.setMeaning("green tea")       ──►  nothing yet       Word 7 now differs from its snapshot
-the method returns: commit         ──►  UPDATE word ...   dirty checking found the change
+in einer @Transactional-Methode        gesendetes SQL    Persistence Context
+word = repository.findById(7)...   ──►  SELECT ...        Word 7 + ein Schnappschuss davon
+word.setMeaning("green tea")       ──►  noch nichts       Word 7 weicht vom Schnappschuss ab
+die Methode endet: Commit          ──►  UPDATE word ...   Dirty Checking hat es bemerkt
 ```
 
-### Core concept: lazy loading and the N+1 problem
+### Kernkonzept: Lazy Loading und das N+1-Problem
 
-Relationships (`@OneToMany`, `@ManyToOne`) can be **lazy**: the related rows are loaded only when you first touch them, with an extra query. That causes the most common JPA performance bug:
+Beziehungen (`@OneToMany`, `@ManyToOne`) können **lazy** sein. Die zugehörigen Zeilen werden dann erst beim ersten Zugriff geladen, mit einer zusätzlichen Abfrage. Das klingt sparsam, führt aber geradewegs zum bekanntesten Performance-Problem von JPA:
 
 ```java
-List<Dialogue> dialogues = repository.findAll();   // 1 query
+List<Dialogue> dialogues = repository.findAll();   // 1 Abfrage
 for (Dialogue d : dialogues) {
-	d.getLines().size();                            // +1 query per dialogue → N extra queries
+	d.getLines().size();                            // +1 Abfrage pro Dialog → N zusätzliche Abfragen
 }
 ```
 
-That's 1 + N queries where 1 would do. Fixes: a `join fetch` in a `@Query`, an `@EntityGraph` on the repository method, or a query that returns exactly the DTO you need.
+Das gleicht einem Einkauf, bei dem für jede der zehn Zutaten einzeln in den Laden gefahren wird: 1 + N Abfragen, wo eine genügt hätte. Drei Lösungen bieten sich an: ein `join fetch` in einer `@Query`, ein `@EntityGraph` an der Repository-Methode oder eine Abfrage, die genau das benötigte DTO liefert.
 
 ```
-findAll()          SELECT * FROM dialogue                          1 query
+findAll()          SELECT * FROM dialogue                          1 Abfrage
 d1.getLines()      SELECT * FROM line WHERE dialogue_id = 1   ┐
-d2.getLines()      SELECT * FROM line WHERE dialogue_id = 2   │    + N queries
+d2.getLines()      SELECT * FROM line WHERE dialogue_id = 2   │    + N Abfragen
 ...                                                           │
 dN.getLines()      SELECT * FROM line WHERE dialogue_id = N   ┘
 
-with join fetch    SELECT ... FROM dialogue d JOIN line l ...      1 query in total
+mit join fetch     SELECT ... FROM dialogue d JOIN line l ...      insgesamt 1 Abfrage
 ```
 
-`spring.jpa.open-in-view=false` keeps the database session closed once the service method returns. Lazy loading can then no longer happen silently while the controller writes the JSON. Instead you get a `LazyInitializationException`, which forces you to load what you need inside the service.
+`spring.jpa.open-in-view=false` sorgt dafür, dass die Datenbank-Session geschlossen ist, sobald die Service-Methode endet. Lazy Loading kann dann nicht mehr unbemerkt stattfinden, während der Controller das JSON schreibt. Stattdessen gibt es eine `LazyInitializationException`. Das ist lästig, aber heilsam: Alles Nötige muss bereits im Service geladen werden.
 
-### Configuration and profiles
+### Kernkonzept: Konfiguration und Profile
 
-- A **profile** is a named set of settings. `application-dev.properties` is loaded on top of `application.properties` when the `dev` profile is active (`--spring.profiles.active=dev`). That's how you use H2 locally and PostgreSQL in production without changing code.
-- For a group of related settings, a **`@ConfigurationProperties`** record is cleaner than many `@Value` fields: it binds every key under a prefix into one typed object.
+- Ein **Profil** ist eine benannte Gruppe von Einstellungen. `application-dev.properties` wird zusätzlich zu `application.properties` geladen, wenn das Profil `dev` aktiv ist (`--spring.profiles.active=dev`). So läuft lokal H2 und in Produktion PostgreSQL, ohne Änderung am Code.
+- Für mehrere zusammengehörige Einstellungen ist ein Record mit **`@ConfigurationProperties`** übersichtlicher als viele `@Value`-Felder: Er bündelt alle Keys unter einem Präfix in einem typisierten Objekt.
+
+Was überschreibt was? Je weiter unten, desto höher der Vorrang:
 
 ```
-application.properties              shared defaults
-      + application-dev.properties  only with the dev profile; wins on the same key
-      + environment variables       win over both files
-      + command-line arguments      win over everything
-      = the values your beans receive
+application.properties              gemeinsame Standardwerte
+      + application-dev.properties  nur mit dem Profil dev, hat bei gleichem Key Vorrang
+      + Umgebungsvariablen          haben Vorrang vor beiden Dateien
+      + Kommandozeilenargumente     haben Vorrang vor allem anderen
+      = die Werte, die bei den Beans ankommen
 ```
 
-### Steps
+### Schritte
 
-1. In `build.gradle`, use these dependencies:
+1. In `build.gradle` diese Dependencies eintragen:
 
    ```groovy
    dependencies {
@@ -142,9 +151,9 @@ application.properties              shared defaults
    }
    ```
 
-   H2 is an in-memory database: no install needed, and it resets on every restart. The real app moves to PostgreSQL later.
+   H2 ist eine In-Memory-Datenbank. Es ist keine Installation nötig, und bei jedem Neustart beginnt sie wieder von vorn, mit dem Stand aus den Migrationen. Zum Lernen ist das ideal. Dauerhaft gespeichert wird später mit PostgreSQL, ohne dass sich dieser Code ändert.
 
-2. Add to `application.properties`:
+2. `application.properties` ergänzen:
 
    ```properties
    spring.datasource.url=jdbc:h2:mem:huayuan
@@ -152,7 +161,7 @@ application.properties              shared defaults
    spring.jpa.open-in-view=false
    ```
 
-3. Create `src/main/resources/db/migration/V1__create_word.sql`:
+3. `src/main/resources/db/migration/V1__create_word.sql` anlegen:
 
    ```sql
    CREATE TABLE word (
@@ -163,7 +172,7 @@ application.properties              shared defaults
    );
    ```
 
-   And `V2__seed_words.sql`:
+   Dazu `V2__seed_words.sql` mit den ersten zehn Wörtern:
 
    ```sql
    INSERT INTO word (hanzi, pinyin, meaning) VALUES
@@ -179,7 +188,7 @@ application.properties              shared defaults
        ('茶', 'chá', 'tea');
    ```
 
-4. Create the entity `word/Word.java`:
+4. Die Entity `word/Word.java` anlegen:
 
    ```java
    package io.mugen.huayuan.word;
@@ -207,7 +216,7 @@ application.properties              shared defaults
    	private String meaning;
 
    	protected Word() {
-   		// required by JPA
+   		// braucht JPA
    	}
 
    	public Word(String hanzi, String pinyin, String meaning) {
@@ -223,9 +232,9 @@ application.properties              shared defaults
    }
    ```
 
-   Entities are not records: Hibernate needs a no-argument constructor to create objects from rows, and non-final classes it can subclass for lazy loading. The constructor is `protected` so your own code uses the public one. `IDENTITY` means the database generates the id when the row is inserted.
+   Warum kein Record? Hibernate braucht einen Konstruktor ohne Argumente, um Objekte aus Zeilen zu erzeugen, und Klassen, die nicht `final` sind, damit es fürs Lazy Loading Unterklassen bilden kann. Der Konstruktor ist `protected`, damit der übrige Code den öffentlichen verwendet. `IDENTITY` bedeutet, dass die Datenbank die Id beim Einfügen vergibt.
 
-5. Create `word/WordRepository.java`:
+5. `word/WordRepository.java` anlegen:
 
    ```java
    package io.mugen.huayuan.word;
@@ -237,7 +246,7 @@ application.properties              shared defaults
 
    public interface WordRepository extends JpaRepository<Word, Long> {
 
-   	boolean existsByHanzi(String hanzi); // derived query
+   	boolean existsByHanzi(String hanzi); // Derived Query
 
    	@Query("""
    			select w from Word w
@@ -249,7 +258,7 @@ application.properties              shared defaults
    }
    ```
 
-6. Add a mapper to `WordResponse`:
+6. `WordResponse` erhält einen Mapper:
 
    ```java
    public record WordResponse(Long id, String hanzi, String pinyin, String meaning) {
@@ -260,7 +269,7 @@ application.properties              shared defaults
    }
    ```
 
-7. Replace `WordService` with the database version. **The controller doesn't change**: that's the payoff of layering.
+7. `WordService` durch die Datenbankversion ersetzen. **Der Controller bleibt unverändert.** Hier zahlen sich die Schichten aus Kapitel 2 aus.
 
    ```java
    package io.mugen.huayuan.word;
@@ -316,20 +325,21 @@ application.properties              shared defaults
 ### Check
 
 ```bash
-./gradlew bootRun     # the log shows Flyway applying V1 and V2
-curl localhost:8080/api/words              # 10 words
+./gradlew bootRun     # im Log führt Flyway V1 und V2 aus
+curl localhost:8080/api/words              # 10 Wörter
 curl "localhost:8080/api/words?q=china"    # 中国
 ```
 
 ### Quiz 4
 
-1. JPA vs Hibernate vs Spring Data JPA: what is each one?
-2. What does `@Transactional` do, and how? Why does calling a `@Transactional` method from another method of the same class not start a transaction?
-3. What is the N+1 problem? Describe it and give three ways to fix it.
-4. Lazy vs eager loading. What is `LazyInitializationException`, and why does `open-in-view=false` make it show up?
-5. Why use Flyway instead of `ddl-auto=update` in production?
-6. An entity is loaded in a transaction and a setter is called, but `save` is never called. Is the change saved? Why?
-7. How do you switch from H2 to PostgreSQL in production without changing code?
+1. JPA, Hibernate, Spring Data JPA: Was ist was?
+2. Was macht `@Transactional`, und wie? Warum startet keine Transaktion, wenn eine `@Transactional`-Methode aus einer anderen Methode derselben Klasse aufgerufen wird?
+3. Was ist das N+1-Problem, und welche drei Lösungen gibt es?
+4. Lazy und Eager Loading: Was ist der Unterschied? Was ist eine `LazyInitializationException`, und warum taucht sie mit `open-in-view=false` auf?
+5. Warum in Produktion Flyway und nicht `ddl-auto=update`?
+6. In einer Transaktion wird eine Entity geladen und ein Setter aufgerufen, aber nie `save`. Wird die Änderung gespeichert? Warum?
+7. Wie gelingt in Produktion der Wechsel von H2 zu PostgreSQL, ohne Code zu ändern?
 
 ---
 
+**Nächste Folge:** Es läuft alles, heisst es. Im Interview zählt aber der Nachweis. Den liefert [Kapitel 5](05-testing-the-backend.md).

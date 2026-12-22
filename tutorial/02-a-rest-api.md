@@ -1,29 +1,35 @@
-## Chapter 2: A REST API
+## Kapitel 2: Eine REST API
 
-### Core concept: how a request reaches your method
+**Was bisher geschah:** Spring erzeugt die Objekte, verbindet sie und startet einen Webserver, der höflich grüsst.
 
-Spring MVC has one central entry point, the **`DispatcherServlet`**. Every HTTP request goes through it, the way every request in Express goes through the app's router:
+**In dieser Folge:** Aus dem Gruss wird eine echte API. Wörter lassen sich auflisten, suchen, anlegen und löschen. Und 茶 hat seinen ersten Auftritt.
+
+### Kernkonzept: Die Reise eines Requests
+
+Spring MVC hat einen einzigen Haupteingang, das **`DispatcherServlet`**. Jeder HTTP-Request muss hier durch, so wie in Express alles durch den Router der App läuft:
 
 ```
-request  ──► Tomcat ──► filters ──► DispatcherServlet ──► your method(args)
-                                                              │ returns a Java object
-response ◄── Tomcat ◄── filters ◄── Jackson: object → JSON ◄──┘
+Request  ──► Tomcat ──► Filter ──► DispatcherServlet ──► methode(args)
+                                                              │ gibt ein Java-Objekt zurück
+Response ◄── Tomcat ◄── Filter ◄── Jackson: Objekt → JSON ◄───┘
 
-filters             security, logging: like Express middleware
-DispatcherServlet   finds the method for the URL and HTTP verb, then turns
-                    the path, query string and JSON body into Java arguments
+Filter              Security, Logging: wie Express-Middleware
+DispatcherServlet   findet die Methode zu URL und HTTP-Verb und macht aus Pfad,
+                    Query-String und JSON-Body Java-Argumente
 ```
 
-So you never parse JSON or write responses by hand. You write a method with typed parameters and a typed return value, and annotations describe where each value comes from:
+JSON muss also nie von Hand geparst und keine Response selbst geschrieben werden. Eine Methode mit typisierten Parametern und typisiertem Rückgabewert genügt. Annotationen legen fest, woher welcher Wert kommt:
 
-- **`@RestController`** marks a class whose methods handle requests and whose return values become the response body (as JSON). It's `@Controller` + `@ResponseBody`; a plain `@Controller` would instead return the name of an HTML template.
-- **`@RequestMapping("/api/words")`** on the class sets a URL prefix for all its methods.
-- **`@GetMapping`, `@PostMapping`, `@PutMapping`, `@PatchMapping`, `@DeleteMapping`** map a method to an HTTP method and path.
-- **Where arguments come from:**
-  - `@PathVariable Long id` ← `/api/words/{id}`, like `req.params.id`.
-  - `@RequestParam String q` ← `?q=tea`, like `req.query.q`.
-  - `@RequestBody CreateWordRequest r` ← the JSON body, parsed into the record, like `req.body`.
-- **The return value:** return an object for a `200`. Return a **`ResponseEntity`** when you need to control the status code and headers (for example `201 Created` with a `Location` header). `@ResponseStatus` on the method sets a fixed status.
+- **`@RestController`** markiert eine Klasse, deren Methoden Requests bearbeiten und deren Rückgabewerte als JSON im Response Body landen. Sie entspricht `@Controller` + `@ResponseBody`. Ein einfacher `@Controller` würde stattdessen den Namen eines HTML-Templates zurückgeben.
+- **`@RequestMapping("/api/words")`** auf der Klasse ist das URL-Präfix für alle ihre Methoden.
+- **`@GetMapping`, `@PostMapping`, `@PutMapping`, `@PatchMapping`, `@DeleteMapping`** verbinden eine Methode mit HTTP-Verb und Pfad.
+- **Woher die Argumente kommen:**
+  - `@PathVariable Long id` ← `/api/words/{id}`, wie `req.params.id`
+  - `@RequestParam String q` ← `?q=tea`, wie `req.query.q`
+  - `@RequestBody CreateWordRequest r` ← der JSON-Body, fertig in den Record geparst, wie `req.body`
+- **Was zurückgeht:** Gibt die Methode ein Objekt zurück, wird daraus ein `200`. Sollen Statuscode und Header selbst bestimmt werden (etwa `201 Created` mit `Location`-Header), dient dazu eine **`ResponseEntity`**. Für einen festen Status genügt `@ResponseStatus` auf der Methode.
+
+Hier alle drei Quellen in einem einzigen Request (ein erfundenes Beispiel, ein `PUT` gibt es in dieser App nicht):
 
 ```
 PUT /api/words/7?dryRun=true    body: {"hanzi": "...", "pinyin": "...", "meaning": "..."}
@@ -33,56 +39,56 @@ PUT /api/words/7?dryRun=true    body: {"hanzi": "...", "pinyin": "...", "meaning
                └─────────────────────────► @PathVariable Long id              (req.params.id)
 ```
 
-### Core concept: layers and DTOs
+### Kernkonzept: Schichten und DTOs
 
-The code is split into three layers, each with one job:
+Der Code besteht aus drei Schichten, und jede hat genau eine Aufgabe:
 
-| Layer | Job | Knows about |
-|-------|-----|-------------|
-| **Controller** | HTTP: URLs, status codes, JSON | the service |
-| **Service** | business rules ("no duplicate words") | the repository |
-| **Repository** | reading and writing data | the database |
+| Schicht | Aufgabe | Kennt |
+|---------|-----|-------|
+| **Controller** | HTTP: URLs, Statuscodes, JSON | den Service |
+| **Service** | Geschäftsregeln («keine doppelten Wörter») | das Repository |
+| **Repository** | Daten lesen und schreiben | die Datenbank |
 
-Each layer only calls the one below it. That's why, in chapter 4, the in-memory storage can be swapped for a real database without touching the controller.
+Jede Schicht ruft nur die direkt unter ihr auf. Das klingt nach Bürokratie, zahlt sich aber in Kapitel 4 aus: Dort weicht der Arbeitsspeicher einer echten Datenbank, und der Controller merkt nichts davon:
 
 ```
-            chapter 2                                   chapter 4
-client ─JSON─► WordController                client ─JSON─► WordController   unchanged
+            Kapitel 2                                   Kapitel 4
+Client ─JSON─► WordController                Client ─JSON─► WordController   unverändert
                   │                                            │
                   ▼                                            ▼
-               WordService                                  WordService      unchanged
-                  │                                            │
+               WordService                                  WordService      neues Innenleben,
+                  │                                            │             gleiche Methoden
                   ▼                                            ▼
-               in-memory Map                                WordRepository ──► database
+               Map im Arbeitsspeicher                       WordRepository ──► Datenbank
 ```
 
-A **DTO** (data transfer object) is a class that only describes what goes over the wire: here `CreateWordRequest` (what clients send) and `WordResponse` (what they get back). The API never exposes internal objects directly, so the database model can change without breaking clients, and clients can't send fields they shouldn't, such as an `id`. Records are a perfect fit for DTOs.
+Ein **DTO** (Data Transfer Object) beschreibt nur, was zwischen Client und Server ausgetauscht wird. Hier gibt es zwei: `CreateWordRequest` (das schickt der Client) und `WordResponse` (das erhält er zurück). Interne Objekte verlassen die App nie direkt. So kann sich das Datenbankmodell ändern, ohne dass Clients davon betroffen sind, und niemand kann Felder mitschicken, die nicht vorgesehen sind, etwa eine `id`. Records eignen sich dafür hervorragend.
 
 ```
-        outside (JSON)            │  inside the app
+        draussen (JSON)            │  in der App
                                   │
-{"hanzi":"...", ...}  ──────────► CreateWordRequest ──► Word (internal model)
+{"hanzi":"...", ...}  ──────────► CreateWordRequest ──► Word (internes Modell, ab Kapitel 4)
 {"id":7, "hanzi":...} ◄────────── WordResponse      ◄── Word
                                   │
-              only DTOs cross this line: it's the API's contract
+              Nur DTOs überqueren diese Linie: Sie sind der Vertrag der API.
 ```
 
-**REST status codes to know:**
+**Statuscodes, die im Interview sitzen müssen:**
 
 - `200` OK
-- `201` Created, with a `Location` header
+- `201` Created, mit einem `Location`-Header
 - `204` No Content
-- `400` Bad Request
-- `401` Unauthorized vs `403` Forbidden
+- `400` Bad Request: Die Anfrage ist fehlerhaft
+- `401` Unauthorized: Es ist nicht bekannt, wer anfragt. `403` Forbidden: Das ist bekannt, aber die Berechtigung fehlt
 - `404` Not Found
-- `409` Conflict
-- `500` Internal Server Error
+- `409` Conflict: Die Anfrage widerspricht dem, was bereits vorhanden ist
+- `500` Internal Server Error: Der Fehler liegt beim Server
 
-### Steps
+### Schritte
 
-Create a `word` package next to `hello`.
+Neben `hello` kommt ein neues Package `word` hinzu.
 
-1. `word/WordResponse.java`: what the API returns.
+1. `word/WordResponse.java` anlegen. So sieht die Antwort der API aus:
 
    ```java
    package io.mugen.huayuan.word;
@@ -91,7 +97,7 @@ Create a `word` package next to `hello`.
    }
    ```
 
-2. `word/CreateWordRequest.java`: what the API accepts.
+2. `word/CreateWordRequest.java` anlegen. Das nimmt sie entgegen:
 
    ```java
    package io.mugen.huayuan.word;
@@ -100,7 +106,7 @@ Create a `word` package next to `hello`.
    }
    ```
 
-3. `word/WordNotFoundException.java`:
+3. `word/WordNotFoundException.java` anlegen:
 
    ```java
    package io.mugen.huayuan.word;
@@ -113,7 +119,7 @@ Create a `word` package next to `hello`.
    }
    ```
 
-4. `word/WordService.java`: an in-memory version for now; chapter 4 replaces it with a database.
+4. `word/WordService.java` anlegen. Die Wörter liegen vorerst nur im Arbeitsspeicher, in Kapitel 4 kommt die Datenbank.
 
    ```java
    package io.mugen.huayuan.word;
@@ -129,7 +135,7 @@ Create a `word` package next to `hello`.
    @Service
    public class WordService {
 
-   	// Singleton bean shared by all requests, so the collections must be thread-safe.
+   	// Singleton, das sich alle Requests teilen: Die Collections müssen thread-safe sein.
    	private final Map<Long, WordResponse> words = new ConcurrentHashMap<>();
    	private final AtomicLong nextId = new AtomicLong(1);
 
@@ -168,7 +174,9 @@ Create a `word` package next to `hello`.
    }
    ```
 
-5. `word/WordController.java`:
+   Hier taucht die Falle aus Kapitel 1 wieder auf: Dieser Singleton hat veränderlichen Zustand in seinen Feldern. In diesem Fall ist das gewollt, denn die Wörter gehören allen und keinem einzelnen Request. Genau deshalb braucht es `ConcurrentHashMap` und `AtomicLong`.
+
+5. `word/WordController.java` anlegen:
 
    ```java
    package io.mugen.huayuan.word;
@@ -224,24 +232,27 @@ Create a `word` package next to `hello`.
 
 ### Check
 
+Nach einem Neustart des Backends:
+
 ```bash
 curl localhost:8080/api/words
 curl "localhost:8080/api/words?q=tea"
 curl -i -X POST localhost:8080/api/words -H 'Content-Type: application/json' \
-     -d '{"hanzi":"水","pinyin":"shuǐ","meaning":"water"}'          # 201 + Location header
+     -d '{"hanzi":"水","pinyin":"shuǐ","meaning":"water"}'          # 201 + Location-Header
 curl -i -X DELETE localhost:8080/api/words/3                         # 204
-curl -i localhost:8080/api/words/99                                  # 500, fixed in chapter 3
+curl -i localhost:8080/api/words/99                                  # 500, repariert in Kapitel 3
 ```
 
 ### Quiz 2
 
-1. `@Controller` vs `@RestController`?
-2. `@PathVariable` vs `@RequestParam` vs `@RequestBody`: when do you use each?
-3. `PUT` vs `PATCH` vs `POST`. Which are idempotent, and what does idempotent mean?
-4. What should a successful `POST` that creates a resource return? And a successful `DELETE`?
-5. Why return DTOs instead of entities from a controller? Give two reasons.
-6. Why does `WordService` use `ConcurrentHashMap` and `AtomicLong` instead of `HashMap` and a `long` counter?
-7. How would you add paging to `GET /api/words`? Which status code means "you are not logged in", and which means "you are logged in but not allowed"?
+1. `@Controller` und `@RestController`: Was ist der Unterschied?
+2. `@PathVariable`, `@RequestParam`, `@RequestBody`: Wann passt was?
+3. `PUT`, `PATCH`, `POST`: Welche davon sind idempotent, und was heisst idempotent überhaupt?
+4. Was sollte ein erfolgreicher `POST` zurückgeben, der eine Ressource anlegt? Und ein erfolgreicher `DELETE`?
+5. Warum gibt ein Controller DTOs zurück und keine Entities? Zwei Gründe.
+6. Warum nutzt `WordService` eine `ConcurrentHashMap` und einen `AtomicLong` statt einer `HashMap` und eines `long`-Zählers?
+7. Wie liesse sich `GET /api/words` um Paging erweitern? Welcher Statuscode bedeutet «nicht eingeloggt», welcher «eingeloggt, aber nicht berechtigt»?
 
 ---
 
+**Nächste Folge:** Der letzte `curl` hat eine Schwachstelle aufgedeckt. Das Wort 99 gibt es nicht, und der Server tut, als wäre er abgestürzt. In [Kapitel 3](03-validation-and-error-handling.md) lernt er Manieren.

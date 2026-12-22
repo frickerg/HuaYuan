@@ -1,39 +1,43 @@
-## Chapter 10: Testing the frontend
+## Kapitel 10: Das Frontend testen
 
-### Core concept: testing with TestBed
+**Was bisher geschah:** Liste, Detailseite, Formular, Guard. Die Vokabel-App ist fertig, getestet wurde das Frontend bisher aber nur von Hand.
 
-**Vitest** runs the tests (`npm test`), and the API is the Jest one you know: `describe`, `it`, `expect`, `beforeEach`, `vi.fn()`. The Angular-specific part is **`TestBed`**, which has no Jest equivalent. It builds a small Angular app for one test, so that a component can be created, rendered into a real DOM (jsdom) and inspected:
+**In dieser Folge:** Das Finale von Teil 2. Es entstehen Miniatur-Apps, die nur für die Dauer eines Tests existieren, und HTTP-Requests werden abgefangen, bevor sie ins Netz gelangen.
 
-- **`TestBed.configureTestingModule({ imports, providers })`** declares what exists in this mini-app: the component under test, and the providers it needs, such as the router or a fake service.
-- **`TestBed.createComponent(WordCard)`** creates the component and returns a **fixture**:
-  - `fixture.nativeElement` is the rendered DOM element, which you query with `querySelector` and `textContent`;
-  - `fixture.componentInstance` is the class instance;
-  - `fixture.componentRef.setInput('word', tea)` sets an input, the way a parent would.
-- **Rendering is explicit:** call `fixture.detectChanges()` to update the DOM after a change, or `await fixture.whenStable()` to also wait for async work to finish.
-- **`TestBed.inject(X)`** gets a service from the test injector.
-- **Faking dependencies:** `{ provide: WordService, useValue: fakeService }` tells the injector to hand out your fake instead of the real class. This is dependency injection paying off in tests, just like `@MockitoBean` in Spring.
-- **HTTP:** with `provideHttpClientTesting()`, `HttpClient` sends nothing. **`HttpTestingController`** lets you check which request was made (`expectOne(url)`) and answer it with fake data (`flush(data)`).
+### Kernkonzept: `TestBed`, die App im Puppenhaus
 
-**What to test:** components through their DOM (what the user sees and clicks), services through the HTTP calls they make. Don't test Angular itself.
+**Vitest** führt die Tests aus (`npm test`). Die API ist dieselbe wie bei Jest: `describe`, `it`, `expect`, `beforeEach`, `vi.fn()`. Neu ist **`TestBed`**. Es baut für jeden Test eine winzige Angular-App, damit eine Component erzeugt, in ein DOM (jsdom) gerendert und untersucht werden kann. In der React-Welt kommt dem `render` aus der React Testing Library am nächsten, ergänzt um einen eigenen Injector.
+
+- **`TestBed.configureTestingModule({ imports, providers })`** legt fest, was es in dieser Mini-App gibt: die Component, um die es geht, und was sie braucht, etwa den Router oder einen Fake-Service.
+- **`TestBed.createComponent(WordCard)`** erzeugt die Component und liefert eine **Fixture**:
+  - `fixture.nativeElement` ist das gerenderte DOM-Element, das sich mit `querySelector` und `textContent` untersuchen lässt,
+  - `fixture.componentInstance` ist die Instanz der Klasse,
+  - `fixture.componentRef.setInput('word', tea)` setzt einen Input, so wie es ein Parent tun würde.
+- **Gerendert wird nur auf Verlangen:** `fixture.detectChanges()` bringt das DOM auf den neuesten Stand. `await fixture.whenStable()` wartet zusätzlich, bis asynchrone Arbeit erledigt ist.
+- **`TestBed.inject(X)`** holt einen Service aus dem Injector des Tests.
+- **Abhängigkeiten ersetzen:** Mit `{ provide: WordService, useValue: fakeService }` liefert der Injector den Fake statt der echten Klasse. Hier zahlt sich Dependency Injection aus, genau wie bei `@MockitoBean` in Spring.
+- **HTTP:** Mit `provideHttpClientTesting()` schickt `HttpClient` nichts mehr ins Netz. Über den **`HttpTestingController`** lässt sich prüfen, welcher Request gestellt wurde (`expectOne(url)`), und eine Antwort vorgeben (`flush(data)`).
 
 ```
-TestBed: a mini Angular app for one test
-  imports:   [WordCard]                                  the component under test
-  providers: [{ provide: WordService, useValue: fake }]  fakes instead of real services
+TestBed: eine Mini-Angular-App für einen einzigen Test
+  imports:   [WordCard]                                  die Component, um die es geht
+  providers: [{ provide: WordService, useValue: fake }]  Fakes statt echter Services
       │
       ▼ TestBed.createComponent(WordCard)
-fixture
+Fixture
   componentRef.setInput('word', tea) ──► detectChanges() ──► nativeElement (jsdom) ──► expect(...)
 
-HTTP in a service test:
-  service.getAll().subscribe(...) ──► HttpClient ──► HttpTestingController   nothing leaves
+HTTP in einem Service-Test:
+  service.getAll().subscribe(...) ──► HttpClient ──► HttpTestingController   nichts geht raus
                                                        │ expectOne('/api/words')
-  the subscriber receives [tea] ◄──── flush([tea]) ────┘
+  der Subscriber bekommt [tea] ◄───── flush([tea]) ────┘
 ```
 
-### Steps
+**Was gehört getestet?** Components über ihr DOM, also über das, was sichtbar und anklickbar ist. Services über die HTTP-Aufrufe, die sie auslösen. Angular selbst braucht keine Tests, dafür sorgt schon das Angular-Team.
 
-1. `src/app/words/word-card.spec.ts`:
+### Schritte
+
+1. `src/app/words/word-card.spec.ts`, mit 茶 in der Hauptrolle:
 
    ```ts
    import { TestBed } from '@angular/core/testing';
@@ -91,7 +95,7 @@ HTTP in a service test:
        http = TestBed.inject(HttpTestingController);
      });
 
-     afterEach(() => http.verify()); // fails if an unexpected request was sent
+     afterEach(() => http.verify()); // schlägt fehl, wenn ein unerwarteter Request offen ist
 
      it('searches words with the q parameter', () => {
        const words: Word[] = [{ id: 1, hanzi: '茶', pinyin: 'chá', meaning: 'tea' }];
@@ -126,25 +130,27 @@ HTTP in a service test:
    });
    ```
 
-4. Exercise: test `WordList`.
-   - Provide a fake `WordService` with `{ provide: WordService, useValue: { getAll: () => of([...]), delete: () => of(undefined) } }`.
-   - Check that it renders one card per word.
-   - Check that clicking Delete removes a card.
+4. **Zum Selbermachen:** ein Test für `WordList`.
+   - Ein Fake ersetzt den `WordService`: `{ provide: WordService, useValue: { getAll: () => of([...]), delete: () => of(undefined) } }`.
+   - Auch der Router ist nötig, mit `provideRouter([])`, denn jede Karte enthält einen Link.
+   - Geprüft wird, dass pro Wort eine Karte erscheint.
+   - Ausserdem wird geprüft, dass ein Klick auf «Delete» eine Karte entfernt.
 
 ### Check
 
 ```bash
-npm test          # all green
-npm run build     # no errors or budget warnings
+npm test          # alles grün
+npm run build     # keine Fehler, keine Budget-Warnungen
 ```
 
 ### Quiz 10
 
-1. How do you set a signal input in a test? How do you trigger and assert an output?
-2. Why mock `WordService` in a component test instead of mocking `HttpClient`?
-3. What does `http.verify()` protect you from?
-4. `detectChanges()` vs `whenStable()`?
-5. What would you **not** unit-test in a timed interview task?
+1. Wie wird im Test ein Signal-Input gesetzt? Wie wird ein Output ausgelöst und geprüft?
+2. Warum wird im Component-Test der `WordService` ersetzt und nicht der `HttpClient`?
+3. Wovor schützt `http.verify()`?
+4. `detectChanges()` und `whenStable()`: Was ist der Unterschied?
+5. Was braucht in einer Interview-Aufgabe mit Zeitlimit **keinen** Unit-Test?
 
 ---
 
+**Nächste Folge:** Die App ist fertig und getestet. Bleibt die Frage, wie sich das alles unter Zeitdruck erklären lässt. Darum geht es in [Kapitel 11](11-interview-prep.md).

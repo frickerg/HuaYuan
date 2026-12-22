@@ -1,113 +1,127 @@
-## Chapter 7: Services, dependency injection and HTTP
+## Kapitel 7: Services, Dependency Injection und HTTP
 
-### Core concept: dependency injection in Angular
+**Was bisher geschah:** Die App besteht aus zwei Hälften. Die eine kennt zehn Wörter, die andere kann sich sehen lassen.
 
-Angular has its own dependency injection, built on the same idea as Spring's in chapter 1. A class declares what it needs, and the framework provides a shared instance.
+**In dieser Folge:** Die Hälften werden verbunden. Dafür braucht es einen Boten (den Service), einen Umgang mit Dingen, die Zeit brauchen (Observables), und einen Umweg, gegen den der Browser nichts einzuwenden hat (den Dev-Proxy).
 
-- **A service** is a plain class with `@Injectable({ providedIn: 'root' })`. `root` means one instance for the whole app (a singleton, like a Spring bean), created the first time something asks for it.
-- **`inject(WordService)`** asks for that instance. It replaces constructor parameters, and it can only be called while Angular is creating the object: in a field initializer or the constructor, not later in a method.
-- **Providers** register things with the injector. `provideHttpClient()` in `app.config.ts` registers `HttpClient`. A component can also list `providers: [WordService]` to get its own private instance, shared with its children.
+### Kernkonzept: Dependency Injection, diesmal in Angular
+
+Das Prinzip ist aus Kapitel 1 bekannt, und Angular hat seine eigene Version davon: Eine Klasse meldet an, was sie braucht, und das Framework liefert eine gemeinsame Instanz.
+
+- **Ein Service** ist eine normale Klasse mit `@Injectable({ providedIn: 'root' })`. `root` bedeutet eine Instanz für die ganze App, ein Singleton wie eine Spring-Bean. Sie entsteht, sobald sie zum ersten Mal verlangt wird.
+- **`inject(WordService)`** verlangt diese Instanz. Es ersetzt die Konstruktorparameter und funktioniert nur, während Angular das Objekt erzeugt, also in einem Feld-Initializer oder im Konstruktor. In einer später aufgerufenen Methode ist es zu spät.
+- **Provider** melden Abhängigkeiten beim Injector an. `provideHttpClient()` in `app.config.ts` meldet den `HttpClient` an. Eine Component kann mit `providers: [WordService]` auch eine private Instanz erhalten, die sie mit ihren Children teilt.
 
 ```
-root injector ── one WordService (providedIn: 'root'), HttpClient, Router
+Root-Injector ── ein WordService (providedIn: 'root'), HttpClient, Router
      ▲                    ▲
      │ inject()           │ inject()
-  WordList             WordForm                  both get the SAME WordService
+  WordList             WordForm                  beide bekommen DENSELBEN WordService
 
-Editor   providers: [WordService] ── a private WordService for this subtree
-  └─ Toolbar   inject() ──► finds Editor's instance first (Angular looks upward)
+Editor   providers: [WordService] ── ein privater WordService für diesen Teilbaum
+  └─ Toolbar   inject() ──► findet zuerst die Instanz von Editor (Angular sucht nach oben)
 ```
 
-In React terms, it's like Context with a provider at the top of the app, except you don't write the provider: `providedIn: 'root'` takes care of it.
+In React entspräche das einem Context mit Provider ganz oben in der App. Nur muss dieser Provider nicht geschrieben werden, das erledigt `providedIn: 'root'`.
 
-**Why services:** components should display things and react to the user. Fetching data, holding shared state and business logic go in services, so they can be reused and tested on their own. It's the same split as controller and service in Spring.
+**Warum überhaupt Services?** Eine Component soll anzeigen und auf Eingaben reagieren. Daten holen, gemeinsamen State halten und Logik ausführen ist Aufgabe eines Service. So lässt sich der Code wiederverwenden und einzeln testen. Es ist dieselbe Arbeitsteilung wie zwischen Controller und Service in Spring.
 
-### Core concept: Observables
+### Kernkonzept: Observables
 
-`HttpClient` returns **Observables** (from the RxJS library) instead of Promises. An Observable is like a Promise with three differences:
+`HttpClient` gibt keine Promises zurück, sondern **Observables** aus der Library RxJS. Es gibt drei Unterschiede:
 
 | Promise | Observable |
 |---------|-----------|
-| starts working as soon as it's created | **lazy**: nothing happens until someone calls `.subscribe()` |
-| one value | zero, one or **many values** over time |
-| can't be cancelled | **cancellable**: unsubscribing aborts the HTTP request |
+| beginnt, sobald es erzeugt ist | **lazy**: Bis jemand `.subscribe()` aufruft, passiert nichts |
+| ein Wert | keiner, einer oder **viele Werte** im Lauf der Zeit |
+| nicht abbrechbar | **abbrechbar**: Unsubscribe bricht den HTTP-Request ab |
 
-So `wordService.getAll()` alone sends **nothing**. The request goes out when you `.subscribe(words => ...)`, and each new subscription sends a new request. HTTP Observables emit once and complete, so they clean themselves up. Long-lived ones, such as a timer or a form's value changes, must be unsubscribed from, or they leak like a `useEffect` without a cleanup function.
+Ein Promise ist eine Pizza, die schon unterwegs ist. Ein Observable ist die Speisekarte: Bestellt wird erst mit `.subscribe(words => ...)`, und jede Bestellung löst eine neue Lieferung aus.
 
-```
-Promise      fetch(url)               ──► request sent right away ──► one value, done
+`wordService.getAll()` allein schickt also **gar nichts** los. Wenn in einer Angular-App ein Request partout nicht ankommt, fehlt meistens das `subscribe`.
 
-Observable   words$ = http.get(url)   nothing sent yet
-             words$.subscribe(...)    ──► request ──► value ──► complete
-             words$.subscribe(...)    ──► a second, separate request
-             subscription.unsubscribe() while it runs ──► request aborted
-```
-
-**Observables or signals?**
-- **RxJS** is for **events over time**: streams, waiting until the user stops typing, cancelling outdated requests.
-- **Signals** are for **state that the template displays**.
-- They convert into each other with `toSignal()` and `toObservable()` from `@angular/core/rxjs-interop`.
-
-RxJS **operators** transform a stream inside `.pipe(...)`, like array methods for values that arrive over time. Operators to know for interviews:
-- `map`, `filter`, `tap` (side effect, value unchanged), `catchError`.
-- `debounceTime(300)`: wait until the values stop for 300 ms. `distinctUntilChanged()`: skip repeats.
-- The four "flattening" operators each start a new Observable, such as an HTTP request, for every value. They differ in what happens when a new value arrives while the previous request is still running:
-  - `switchMap`: **cancel** the previous one. Use it for search-as-you-type.
-  - `mergeMap`: run them **in parallel**.
-  - `concatMap`: **queue** them and run one after another.
-  - `exhaustMap`: **ignore** new values until the current one finishes. Use it for a submit button.
-
-
-The same three values, each starting a request that takes 6 time units:
+HTTP-Observables liefern einen Wert und sind abgeschlossen, danach ist nichts mehr aufzuräumen. Langlebige, etwa ein Timer oder die Wertänderungen eines Formulars, müssen abbestellt werden. Sonst entsteht ein Memory Leak, wie bei einem `useEffect` ohne Cleanup-Funktion.
 
 ```
-values in    a───b───c──────────────
-             0   4   8     14  18   (time)
+Promise      fetch(url)               ──► Request geht sofort raus ──► ein Wert, fertig
 
-switchMap    a───x                  x = cancelled
+Observable   words$ = http.get(url)   noch nichts gesendet
+             words$.subscribe(...)    ──► Request ──► Wert ──► fertig
+             words$.subscribe(...)    ──► ein zweiter, eigener Request
+             subscription.unsubscribe(), solange er läuft ──► Request abgebrochen
+```
+
+**Observables oder Signals?**
+
+- **RxJS** ist für **Ereignisse im Lauf der Zeit**: Streams, warten, bis jemand zu Ende getippt hat, veraltete Requests abbrechen.
+- **Signals** sind für **State, den das Template anzeigt**.
+- `toSignal()` und `toObservable()` aus `@angular/core/rxjs-interop` wandeln das eine ins andere um.
+
+### Kernkonzept: RxJS-Operatoren fürs Interview
+
+**Operatoren** formen einen Stream in `.pipe(...)` um, wie Array-Methoden für Werte, die nach und nach eintreffen. Zuerst die einfachen:
+
+- `map`, `filter`, `tap` (Nebenwirkung, Wert bleibt gleich), `catchError`.
+- `debounceTime(300)` wartet, bis 300 ms lang nichts Neues kam. `distinctUntilChanged()` überspringt Wiederholungen.
+
+Dann die vier «Flattening»-Operatoren, nach denen in Interviews besonders gern gefragt wird. Alle vier starten für jeden Wert ein neues Observable, etwa einen HTTP-Request. Sie unterscheiden sich nur darin, was passiert, wenn der nächste Wert eintrifft, *während der vorige Request noch läuft*. Man denke an vier Kellner, bei denen ein Gast mehrmals nachbestellt:
+
+- `switchMap` **bricht** die alte Bestellung **ab** und nimmt die neue auf. Geeignet für die Suche während des Tippens.
+- `mergeMap` bearbeitet alle **parallel**. Geeignet, wenn die Reihenfolge keine Rolle spielt.
+- `concatMap` stellt sie **in die Warteschlange** und arbeitet eine nach der anderen ab. Geeignet, wenn die Reihenfolge zählt.
+- `exhaustMap` **überhört** alles Weitere, bis die laufende Bestellung erledigt ist. Geeignet für den Submit-Button, auf den ungeduldig mehrfach geklickt wird.
+
+Dieselben drei Werte, jeder startet einen Request, der 6 Zeiteinheiten dauert:
+
+```
+Eingang      a───b───c──────────────
+             0   4   8     14  18   (Zeit)
+
+switchMap    a───x                  x = abgebrochen
                  b───x
-                     c─────C        only the latest result
+                     c─────C        nur das letzte Ergebnis
 
 mergeMap     a─────A
                  b─────B
-                     c─────C        all at once
+                     c─────C        alle gleichzeitig
 
 concatMap    a─────A
-                 b·──────B          · = waiting its turn
-                     c···──────C    one after another
+                 b·──────B          · = wartet
+                     c···──────C    einer nach dem anderen
 
 exhaustMap   a─────A
-                 b                  ignored: a is still running
+                 b                  ignoriert: a läuft noch
                      c─────C
 ```
 
-### Core concept: interceptors and the dev proxy
+### Kernkonzept: Interceptors
 
-- An **interceptor** is a function that every HTTP request passes through, on the way out and on the way back, like Express middleware or an axios interceptor. Typical uses are adding an auth header, logging, and handling errors in one place.
-- **The dev proxy:**
-  - The browser blocks a page from `localhost:4200` from reading responses from `localhost:8080`, because they are different *origins* (the port counts). That's the **same-origin policy**.
-  - Allowing it requires the server to send **CORS** headers.
-  - Instead, the Angular dev server **proxies** `/api/*` to Spring, like Vite's `server.proxy`. The browser only ever talks to `:4200`, so the problem never comes up.
-  - In production you usually serve both from the same origin too, so CORS isn't needed there either.
+Ein **Interceptor** ist eine Funktion, durch die jeder HTTP-Request läuft, auf dem Hinweg und auf dem Rückweg. Vergleichbar mit Express-Middleware oder einem axios-Interceptor. Typische Aufgaben: einen Auth-Header anhängen, loggen, Fehler an einer Stelle behandeln.
 
 ```
-request:   WordService ──► HttpClient ──► errorInterceptor ──► network ──► Spring
-response:  WordService ◄── HttpClient ◄── errorInterceptor ◄── network ◄── Spring
-                                          (sees every request and every response)
+Request:   WordService ──► HttpClient ──► errorInterceptor ──► Netzwerk ──► Spring
+Response:  WordService ◄── HttpClient ◄── errorInterceptor ◄── Netzwerk ◄── Spring
+                                          (sieht jeden Request und jede Response)
 ```
 
+### Kernkonzept: Der Dev-Proxy, oder der Einspruch des Browsers
+
+Die Seite kommt von `localhost:4200`, die API läuft auf `localhost:8080`. Für den Browser sind das zwei verschiedene *Origins*, denn auch der Port zählt. Antworten einer fremden Origin darf eine Seite nicht lesen. Das ist die **Same-Origin Policy**.
+
+Um das zu erlauben, müsste der Server **CORS**-Header mitschicken. Einfacher ist ein kleiner Umweg: Der Angular Dev-Server **leitet** `/api/*` an Spring **weiter**, wie `server.proxy` in Vite. Der Browser spricht nur noch mit `:4200`, und das Problem entsteht gar nicht erst. In Produktion wird meist beides von derselben Origin ausgeliefert, dann ist CORS auch dort nicht nötig.
+
 ```
-without a proxy: two origins, so the browser blocks the answer unless Spring sends CORS headers
-  page from :4200 ── fetch('http://localhost:8080/api/words') ──► Spring :8080     ✗
+ohne Proxy: zwei Origins, der Browser blockiert die Antwort, solange Spring keine CORS-Header schickt
+  Seite von :4200 ── fetch('http://localhost:8080/api/words') ──► Spring :8080     ✗
 
-with the dev proxy: the browser only ever talks to :4200
-  page from :4200 ── fetch('/api/words') ──► dev server :4200 ── forwards ──► Spring :8080   ✓
-                                             (server to server: the browser rule doesn't apply)
+mit Dev-Proxy: der Browser redet immer nur mit :4200
+  Seite von :4200 ── fetch('/api/words') ──► Dev-Server :4200 ── leitet weiter ──► Spring :8080   ✓
+                                             (Server zu Server: Die Browser-Regel gilt hier nicht)
 ```
 
-### Steps
+### Schritte
 
-1. Create `frontend/proxy.conf.json`:
+1. `frontend/proxy.conf.json` anlegen:
 
    ```json
    {
@@ -118,7 +132,7 @@ with the dev proxy: the browser only ever talks to :4200
    }
    ```
 
-   In `angular.json`, add `options` to the `serve` target:
+   In `angular.json` erhält das Target `serve` die `options`:
 
    ```json
    "serve": {
@@ -128,7 +142,7 @@ with the dev proxy: the browser only ever talks to :4200
      },
    ```
 
-2. Create `src/app/core/error.interceptor.ts`:
+2. `src/app/core/error.interceptor.ts` anlegen:
 
    ```ts
    import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
@@ -143,11 +157,11 @@ with the dev proxy: the browser only ever talks to :4200
      );
    ```
 
-3. Register `HttpClient` in `app.config.ts`:
+3. `HttpClient` in `app.config.ts` anmelden:
 
    ```ts
    import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
-   import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
+   import { provideHttpClient, withInterceptors } from '@angular/common/http';
    import { provideRouter } from '@angular/router';
    import { routes } from './app.routes';
    import { errorInterceptor } from './core/error.interceptor';
@@ -156,12 +170,14 @@ with the dev proxy: the browser only ever talks to :4200
      providers: [
        provideBrowserGlobalErrorListeners(),
        provideRouter(routes),
-       provideHttpClient(withFetch(), withInterceptors([errorInterceptor])),
+       provideHttpClient(withInterceptors([errorInterceptor])),
      ],
    };
    ```
 
-4. Create `src/app/words/word.service.ts`:
+   In vielen Beispielen steht hier zusätzlich `withFetch()`. Das ist nicht mehr nötig: In Angular 22 verwendet `HttpClient` standardmässig die Fetch API, und `withFetch()` ist deprecated.
+
+4. `src/app/words/word.service.ts` anlegen, den Boten:
 
    ```ts
    import { HttpClient, HttpParams } from '@angular/common/http';
@@ -189,7 +205,7 @@ with the dev proxy: the browser only ever talks to :4200
    }
    ```
 
-5. Load the data from the API in `word-list.ts`. Searching now happens on the server, so `filtered` goes away:
+5. In `word-list.ts` die Daten von der API laden. Gesucht wird jetzt auf dem Server, `filtered` fällt also weg:
 
    ```ts
    import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
@@ -242,17 +258,25 @@ with the dev proxy: the browser only ever talks to :4200
 
 ### Check
 
-Start the backend and the frontend (restart `npm start` so it picks up the proxy). The page shows the 10 words from the database. Searching for "china" asks the server, and Delete removes a word from the database. In the browser's network tab, the requests go to `localhost:4200/api/...`.
+Backend und Frontend starten. `npm start` braucht einen Neustart, sonst ist der Proxy nicht aktiv.
+
+- Die Seite zeigt die 10 Wörter aus der Datenbank.
+- Eine Suche nach «china» fragt den Server.
+- «Delete» löscht ein Wort wirklich aus der Datenbank. (Beim nächsten Neustart des Backends ist es wieder da, weil H2 von vorn beginnt.)
+- Im Network-Tab des Browsers gehen die Requests an `localhost:4200/api/...`.
+
+Ein einziger Klick durchläuft jetzt Component, Service, Interceptor, Proxy, Controller, Service, Repository und Datenbank. Die beiden Hälften sind eine App geworden.
 
 ### Quiz 7
 
-1. What does `providedIn: 'root'` mean? How do you get a separate service instance per component?
-2. `inject()` vs constructor injection: where can `inject()` be called, and where can't it?
-3. Cold vs hot Observables. What happens if you call `getAll()` but never subscribe?
-4. Typing quickly in the search box sends one request per key press. Responses can arrive out of order. Which RxJS operators fix this, and how?
-5. `switchMap` vs `mergeMap` vs `concatMap` vs `exhaustMap`: give one use case each.
-6. When do you need to unsubscribe? Name two ways to do it (hint: `takeUntilDestroyed`, `toSignal`).
-7. What is CORS? Why doesn't this setup need it in development, and what changes in production?
+1. Was bedeutet `providedIn: 'root'`? Wie erhält jede Component eine eigene Instanz eines Service?
+2. `inject()` und Constructor Injection: Wo darf `inject()` aufgerufen werden, wo nicht?
+3. Cold und Hot Observables: Was ist der Unterschied? Was passiert, wenn `getAll()` aufgerufen wird, aber das `subscribe` fehlt?
+4. Schnelles Tippen im Suchfeld schickt pro Tastendruck einen Request, und die Antworten können in falscher Reihenfolge eintreffen. Welche RxJS-Operatoren beheben das Problem, und wie?
+5. `switchMap`, `mergeMap`, `concatMap`, `exhaustMap`: Was ist je ein typischer Anwendungsfall?
+6. Wann ist ein Unsubscribe nötig, und welche zwei Wege gibt es? (Tipp: `takeUntilDestroyed`, `toSignal`.)
+7. Was ist CORS? Warum braucht dieses Setup es in der Entwicklung nicht, und was ändert sich in Produktion?
 
 ---
 
+**Nächste Folge:** Die App kann schon viel, aber alles auf einer einzigen Seite. Ein Link direkt zu 茶 ist nicht möglich. In [Kapitel 8](08-routing.md) erhält jedes Wort seine eigene Adresse.

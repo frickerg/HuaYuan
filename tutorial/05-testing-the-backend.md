@@ -1,58 +1,66 @@
-## Chapter 5: Testing the backend
+## Kapitel 5: Das Backend testen
 
-### Core concept: three kinds of test
+**Was bisher geschah:** Die API spricht HTTP, prüft Eingaben und arbeitet mit einer Datenbank. Dass sie das richtig macht, belegen bisher nur ein paar `curl`-Aufrufe.
 
-Starting the whole Spring app takes a few seconds, so Spring lets you choose how much of it a test starts:
+**In dieser Folge:** Das Finale von Teil 1. Tests prüfen all das in Sekunden nach. Dabei zeigt sich, wie viel Spring ein Test wirklich braucht, nämlich meist weniger als gedacht.
 
-| Kind | What starts | Speed | Use it for |
-|------|-------------|-------|------------|
-| **Unit test** | nothing from Spring: you call `new` yourself, with mocks | milliseconds | business rules in services |
-| **Slice test** | one layer of the app | about a second | a controller's HTTP behaviour, or a repository's queries |
-| **`@SpringBootTest`** | the whole app | several seconds | a few end-to-end flows |
+### Kernkonzept: Drei Arten von Tests
 
-This is the **test pyramid**: many unit tests, fewer slice tests, a handful of full tests.
+Der Start der ganzen Spring-App dauert ein paar Sekunden. Deshalb lässt sich wählen, wie viel davon ein Test hochfährt:
+
+| Art | Was startet | Tempo | Wofür |
+|-----|-------------|-------|-------|
+| **Unit-Test** | nichts von Spring: Der Test ruft selbst `new` auf, mit Mocks | Millisekunden | Geschäftsregeln in Services |
+| **Slice-Test** | eine Schicht der App | etwa eine Sekunde | HTTP-Verhalten eines Controllers oder Abfragen eines Repositorys |
+| **`@SpringBootTest`** | die ganze App | mehrere Sekunden | einige wenige Abläufe von vorn bis hinten |
+
+Zusammen ergibt das die **Testpyramide**: viele Unit-Tests, weniger Slice-Tests, eine Handvoll vollständiger Tests.
 
 ```
-                ▲ slower, more of the app
+                ▲ langsamer, mehr von der App
                ╱ ╲
-              ╱   ╲          @SpringBootTest   the whole app     a handful
+              ╱   ╲          @SpringBootTest   die ganze App     eine Handvoll
              ╱─────╲
-            ╱       ╲        slice tests       one layer         some
+            ╱       ╲        Slice-Tests       eine Schicht      einige
            ╱─────────╲       @WebMvcTest, @DataJpaTest
           ╱           ╲
-         ╱             ╲     unit tests        no Spring         many
+         ╱             ╲     Unit-Tests        ohne Spring       viele
         ╱───────────────╲
-                ▼ faster, more of them
+                ▼ schneller, mehr davon
 ```
 
-What each kind of test actually creates:
+Was in welchem Test echt ist und was nur eine Attrappe:
 
-| | unit test | `@WebMvcTest` | `@DataJpaTest` | `@SpringBootTest` |
+| | Unit-Test | `@WebMvcTest` | `@DataJpaTest` | `@SpringBootTest` |
 |---|---|---|---|---|
-| `WordController` + advice + JSON | | real | | real |
-| `WordService` | real, built with `new` | `@MockitoBean` fake | | real |
-| `WordRepository` | `@Mock` fake | | real | real |
-| database + Flyway | | | real, rolled back per test | real |
+| `WordController` + Advice + JSON | | echt | | echt |
+| `WordService` | echt, mit `new` gebaut | Fake per `@MockitoBean` | | echt |
+| `WordRepository` | Fake per `@Mock` | | echt | echt |
+| Datenbank + Flyway | | | echt, Rollback nach jedem Test | echt |
 
-The tools:
-- **JUnit 5** runs the tests: `@Test` marks a test method, like `it(...)`.
-- **AssertJ** writes the assertions: `assertThat(x).isEqualTo(y)`, like `expect(x).toBe(y)`.
-- **Mockito** creates fake objects, like `jest.fn()` and `jest.mock`:
-  - `@Mock` creates a fake;
-  - `when(mock.method(...)).thenReturn(...)` programs its answer;
-  - `verify(mock).method(...)` checks that it was called.
-- **The two slices used here:**
-  - **`@WebMvcTest(WordController.class)`** starts only the web layer: the controller, the advice and JSON conversion. Nothing else exists, so the service has to be replaced with a fake, through **`@MockitoBean`**. Requests are sent through **`MockMvc`**. MockMvc sends fake HTTP requests straight to the `DispatcherServlet`, without opening a port, and lets you assert on the status and the JSON.
-  - **`@DataJpaTest`** starts only JPA, the repositories and Flyway, on the test database. Each test runs in a transaction that is rolled back at the end, so tests don't affect each other.
-- **`@Mock` vs `@MockitoBean`:** `@Mock` is plain Mockito, for unit tests. `@MockitoBean` puts the fake *into the Spring container*, replacing the real bean.
+**Das Werkzeug:**
 
-In Spring Boot 4, `@MockBean` is replaced by `@MockitoBean`, and the test annotations moved to new packages. Copy the imports below, not the ones from older tutorials.
+- **JUnit** führt die Tests aus. `@Test` markiert eine Testmethode, wie `it(...)`. Spring Boot 4 bringt JUnit 6 mit, Anleitungen zu JUnit 5 gelten für alles in diesem Kapitel weiterhin.
+- **AssertJ** schreibt die Assertions: `assertThat(x).isEqualTo(y)`, wie `expect(x).toBe(y)`.
+- **Mockito** erzeugt die Attrappen, wie `jest.fn()` und `jest.mock`:
+  - `@Mock` erzeugt einen Fake,
+  - `when(mock.method(...)).thenReturn(...)` legt seine Antwort fest,
+  - `verify(mock).method(...)` prüft, ob er aufgerufen wurde.
 
-### Steps
+**Die zwei Slices:**
 
-Create the tests under `src/test/java/io/mugen/huayuan/word/`.
+- **`@WebMvcTest(WordController.class)`** startet nur die Web-Schicht: Controller, Advice und JSON-Umwandlung. Einen Service gibt es dort nicht, deshalb tritt über **`@MockitoBean`** ein Fake an seine Stelle. Die Requests laufen über **`MockMvc`**. Es übergibt sie direkt dem `DispatcherServlet`, ohne einen Port zu öffnen, und macht Status und JSON überprüfbar.
+- **`@DataJpaTest`** startet nur JPA, die Repositories und Flyway, auf der Testdatenbank. Jeder Test läuft in einer Transaktion, die am Ende zurückgerollt wird. So kommen sich die Tests nicht in die Quere.
 
-1. `WordServiceTest.java`: a unit test.
+**`@Mock` oder `@MockitoBean`?** `@Mock` ist reines Mockito, für Unit-Tests. `@MockitoBean` setzt den Fake *in den Spring-Container*, an die Stelle der echten Bean.
+
+Vorsicht bei älteren Anleitungen: In Spring Boot 4 ist `@MockBean` durch `@MockitoBean` ersetzt, und die Test-Annotationen liegen in neuen Packages. Massgebend sind die Imports in den folgenden Beispielen.
+
+### Schritte
+
+Die Tests liegen unter `src/test/java/io/mugen/huayuan/word/`.
+
+1. `WordServiceTest.java`, ein Unit-Test. Bemerkenswert ist der zweite Test: 茶 ist schon da, also darf `save` nie aufgerufen werden.
 
    ```java
    package io.mugen.huayuan.word;
@@ -111,7 +119,7 @@ Create the tests under `src/test/java/io/mugen/huayuan/word/`.
    }
    ```
 
-2. `WordControllerTest.java`: a web slice test.
+2. `WordControllerTest.java`, ein Slice-Test für die Web-Schicht:
 
    ```java
    package io.mugen.huayuan.word;
@@ -172,7 +180,7 @@ Create the tests under `src/test/java/io/mugen/huayuan/word/`.
    }
    ```
 
-3. `WordRepositoryTest.java`: a JPA slice test, which also tests your migrations.
+3. `WordRepositoryTest.java`, ein Slice-Test für JPA. Nebenbei prüft er auch die Migrationen.
 
    ```java
    package io.mugen.huayuan.word;
@@ -204,7 +212,7 @@ Create the tests under `src/test/java/io/mugen/huayuan/word/`.
    }
    ```
 
-4. `WordApiIntegrationTest.java`: the full app.
+4. `WordApiIntegrationTest.java`, ein Test der ganzen App:
 
    ```java
    package io.mugen.huayuan.word;
@@ -226,7 +234,7 @@ Create the tests under `src/test/java/io/mugen/huayuan/word/`.
 
    @SpringBootTest
    @AutoConfigureMockMvc
-   @Transactional // each test is rolled back, so tests don't affect each other
+   @Transactional // Rollback nach jedem Test, so beeinflussen sie sich nicht
    class WordApiIntegrationTest {
 
    	@Autowired
@@ -259,22 +267,23 @@ Create the tests under `src/test/java/io/mugen/huayuan/word/`.
    }
    ```
 
-5. Exercise: write `hello/HelloControllerTest.java` yourself, using `@WebMvcTest(HelloController.class)`. `GreetingService` is not a controller, so you need `@Import(GreetingService.class)` or a `@MockitoBean`.
+5. **Zum Selbermachen:** `hello/HelloControllerTest.java` ohne Vorlage schreiben, mit `@WebMvcTest(HelloController.class)`. Ein Hinweis: `GreetingService` ist kein Controller und wird vom Slice deshalb nicht geladen. Nötig ist `@Import(GreetingService.class)` oder eine `@MockitoBean`.
 
 ### Check
 
 ```bash
-./gradlew test     # BUILD SUCCESSFUL; the report is in build/reports/tests/test/index.html
+./gradlew test     # BUILD SUCCESSFUL, der Report liegt in build/reports/tests/test/index.html
 ```
 
 ### Quiz 5
 
-1. Unit test vs slice test vs integration test: what does each load, and when do you write which?
-2. What does `@WebMvcTest` load, and what doesn't it load? Why do you need `@MockitoBean`?
-3. `@Mock` vs `@MockitoBean`?
-4. Why does `@DataJpaTest` roll back after each test, and why can that hide bugs?
-5. How would you test against a real PostgreSQL instead of H2? (Hint: Testcontainers.)
-6. What would you test first in a 2-hour coding task, and what would you skip?
+1. Unit-Test, Slice-Test, Integrationstest: Was lädt jeder, und wann passt welcher?
+2. Was lädt `@WebMvcTest`, und was nicht? Wozu braucht es `@MockitoBean`?
+3. `@Mock` und `@MockitoBean`: Was ist der Unterschied?
+4. Warum macht `@DataJpaTest` nach jedem Test ein Rollback, und warum bleiben dadurch manche Bugs unentdeckt?
+5. Wie liesse sich gegen ein echtes PostgreSQL statt gegen H2 testen? (Tipp: Testcontainers.)
+6. Für eine Programmieraufgabe stehen 2 Stunden zur Verfügung. Was wird zuerst getestet, was weggelassen?
 
 ---
 
+**Ende von Teil 1.** Das Backend steht: Es hat Schichten, eine Datenbank, gute Manieren und Tests. Nur zu sehen ist davon noch nichts. **Nächste Folge:** Szenenwechsel ins Frontend, mit [Kapitel 6: Components und Signals](06-components-and-signals.md).

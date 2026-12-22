@@ -1,32 +1,47 @@
-## Chapter 13: End-to-end testing with Playwright
+## Kapitel 13: End-to-End-Tests mit Playwright
 
-This chapter is different: you get the setup and the concepts, then a precise spec for one test to write yourself. A solution is at the end, folded away; try without it first.
+**Was bisher geschah:** 茶 war von Anfang an dabei. Es hat den Umzug in die Datenbank mitgemacht, eine eigene Adresse erhalten und jeden Versuch abgewehrt, es doppelt anzulegen.
 
-### Core concept: where end-to-end tests fit
+**In dieser Folge:** Es wird gelöscht. Von einem Roboter.
 
-Your Vitest tests render one component in jsdom, a fake DOM with no layout, no real events and no real network. **End-to-end (e2e) tests** drive a real browser through the real app, the way a user does. They catch what unit tests can't: routing, the proxy, a third-party widget that renders differently than you thought, CSS that hides a button. They are slower and harder to debug, so you write few of them, for the flows that matter most. That's the **testing pyramid**: many unit tests, some integration tests, a few e2e tests.
+Dieses Finale läuft anders als die übrigen Folgen. Setup und Konzepte sind vorgegeben, dazu kommt ein genauer Auftrag. Den Test selbst zu schreiben, ist diesmal die Aufgabe. Ganz am Ende steht eingeklappt eine Lösung, am besten aber erst nach einem eigenen Versuch.
 
-```
-                      Vitest (chapter 10)               Playwright (this chapter)
-runs in               jsdom: fake DOM, no layout        a real Chromium, Firefox or WebKit
-covers                one component or service          the whole app, through its UI
-network               HttpTestingController             real backend, or page.route mocks
-speed                 milliseconds                      seconds
-```
+### Kernkonzept: Wo End-to-End-Tests hingehören
 
-Playwright is the standard tool for this now (Cypress is the main alternative). Its key ideas:
+Die Vitest-Tests rendern eine Component in jsdom, einem nachgebauten DOM ohne Layout, ohne echte Eingaben und ohne echtes Netzwerk. **End-to-End-Tests (E2E)** steuern einen echten Browser durch die echte App, so wie ein Mensch. Sie finden, was Unit-Tests nicht erkennen können: Fehler im Routing oder im Proxy, ein fremdes Widget, das anders rendert als gedacht, CSS, das einen Button verdeckt.
 
-- **Locators** find elements the way a user does, by role and accessible name, rather than by CSS class: `page.getByRole('button', { name: 'Save' })`, `page.getByPlaceholder('Search')`, `page.getByText('茶')`. Classes like `.dx-data-row` belong to the library and can change in any update; roles and labels are part of what the user sees. Use `locator.filter({ hasText: '茶' })` to narrow a list down.
-- **Auto-waiting:** every action (`click`, `fill`) waits until the element is visible, enabled and stable, and every web-first assertion (`await expect(locator).toHaveCount(2)`) retries until it passes or times out. You almost never need `waitForTimeout`; if you do, something is wrong.
-- **Isolation:** each test gets a fresh **browser context**, a clean profile with no cookies or storage, so tests don't leak into each other.
-- **Network control:** `page.route('**/api/words*', route => route.fulfill({ json: [...] }))` intercepts a request in the browser and answers it, so the test doesn't need the backend. `page.waitForRequest(...)` lets you assert that a request was really sent.
-
-**Mocked API or real backend?** With `page.route`, the test is fast, needs no database and controls the data exactly, but it doesn't prove the frontend and backend agree. Against the real backend, it proves the whole stack works, but you have to manage test data (seed it, and clean up what tests create). Many teams do both: mostly mocked e2e tests, plus a few full-stack "smoke" tests.
+Dafür sind sie langsamer und schwerer zu debuggen. Deshalb gibt es nur wenige davon, für die wichtigsten Abläufe. Es ist die **Testpyramide** aus Kapitel 5: viele Unit-Tests, einige Integrationstests, eine Handvoll E2E-Tests an der Spitze.
 
 ```
-mocked      browser ─► Angular :4200 ─► GET /api/words ─► page.route answers with test data
-                                                           (Spring never sees it)
-real stack  browser ─► Angular :4200 ─► GET /api/words ─► proxy ─► Spring :8080 ─► database
+                      Vitest (Kapitel 10)               Playwright (dieses Kapitel)
+läuft in              jsdom: DOM-Attrappe, kein Layout  echtem Chromium, Firefox oder WebKit
+prüft                 eine Component, einen Service     die ganze App, über ihre UI
+Netzwerk              HttpTestingController             echtes Backend oder page.route-Mocks
+Tempo                 Millisekunden                     Sekunden
+```
+
+### Kernkonzept: Die vier Prinzipien von Playwright
+
+Playwright ist heute das übliche Werkzeug dafür, die wichtigste Alternative ist Cypress. Vier Prinzipien sind zentral:
+
+- **Locators** finden Elemente so, wie ein Mensch sie findet, also über Rolle und sichtbaren Namen statt über CSS-Klassen: `page.getByRole('button', { name: 'Save' })`, `page.getByPlaceholder('Search')`, `page.getByText('茶')`. Klassen wie `.dx-data-row` gehören zur Library und können sich mit jedem Update ändern. Rollen und Beschriftungen gehören zur sichtbaren Oberfläche. Mit `locator.filter({ hasText: '茶' })` lässt sich eine Liste eingrenzen.
+- **Auto-Waiting:** Jede Aktion (`click`, `fill`) wartet, bis das Element bereit ist, bei einem Klick also sichtbar, aktiv und nicht mehr in Bewegung. Und jede Web-First Assertion (`await expect(locator).toHaveCount(2)`) wird so lange wiederholt, bis sie erfüllt ist oder die Zeit abläuft. `waitForTimeout` ist so gut wie nie nötig. Wenn doch, liegt das Problem meist woanders.
+- **Isolation:** Jeder Test erhält einen frischen **Browser Context**, ein sauberes Profil ohne Cookies und Storage. So beeinflussen sich die Tests nicht gegenseitig.
+- **Kontrolle über das Netzwerk:** `page.route('**/api/words*', route => route.fulfill({ json: [...] }))` fängt einen Request im Browser ab und beantwortet ihn, das Backend wird nicht gebraucht. Mit `page.waitForRequest(...)` lässt sich prüfen, ob ein Request wirklich abgeschickt wurde.
+
+**Gemockte API oder echtes Backend?**
+
+| | Dafür | Dagegen |
+|---|---|---|
+| **Gemockt** (`page.route`) | schnell, keine Datenbank, die Daten sind genau festgelegt | beweist nicht, dass Frontend und Backend zusammenpassen |
+| **Echtes Backend** | beweist, dass alles zusammenspielt | Testdaten müssen angelegt und hinterher aufgeräumt werden |
+
+Viele Teams machen beides: überwiegend gemockte E2E-Tests, dazu ein paar «Smoke-Tests» durch den ganzen Stack.
+
+```
+gemockt     Browser ─► Angular :4200 ─► GET /api/words ─► page.route antwortet mit Testdaten
+                                                           (Spring erfährt nie davon)
+echt        Browser ─► Angular :4200 ─► GET /api/words ─► Proxy ─► Spring :8080 ─► Datenbank
 ```
 
 ### Setup
@@ -37,9 +52,9 @@ real stack  browser ─► Angular :4200 ─► GET /api/words ─► proxy ─�
    npm init playwright@latest
    ```
 
-   Answer: TypeScript, tests in `e2e`, no GitHub Actions workflow, and yes to installing the browsers. It creates `playwright.config.ts` and an example test in `e2e/`, which you can delete.
+   Die Antworten: TypeScript, Tests in `e2e`, kein GitHub-Actions-Workflow, Browser installieren ja. Danach gibt es eine `playwright.config.ts` und einen Beispieltest in `e2e/`, der gelöscht werden kann.
 
-2. In `playwright.config.ts`, set the base URL and let Playwright start the dev server:
+2. In `playwright.config.ts` die Base-URL eintragen und den Dev-Server von Playwright starten lassen:
 
    ```ts
    use: {
@@ -53,65 +68,65 @@ real stack  browser ─► Angular :4200 ─► GET /api/words ─► proxy ─�
    },
    ```
 
-   To keep things fast while you work, comment out the `firefox` and `webkit` projects and keep `chromium`.
+   Damit die Tests während der Arbeit schnell bleiben, werden die Projekte `firefox` und `webkit` auskommentiert, nur `chromium` bleibt.
 
-3. Add a script to `package.json`: `"e2e": "playwright test"`. The unit tests only look in `src/`, so Vitest won't pick up the `e2e/` folder.
+3. In der `package.json` das Script `"e2e": "playwright test"` ergänzen. Die Unit-Tests berücksichtigen nur `src/`, der Ordner `e2e/` kommt Vitest also nicht in die Quere.
 
-Useful commands:
+Nützliche Befehle:
 
 ```bash
-npx playwright test --ui           # watch mode with a timeline of every step
-npx playwright codegen localhost:4200   # click around, and it writes locators for you
-npx playwright show-report         # the HTML report, with traces of failed tests
+npx playwright test --ui           # Watch-Modus mit Zeitleiste für jeden Schritt
+npx playwright codegen localhost:4200   # zeichnet Klicks auf und schreibt die Locators dazu
+npx playwright show-report         # der HTML-Report, mit Traces fehlgeschlagener Tests
 ```
 
-### Your task: test deleting a word from the grid
+### Der Auftrag: 茶 löschen
 
-Write `e2e/word-list.spec.ts` with one test, **"deletes a word from the grid"**, against a **mocked API** (the backend doesn't need to run):
+Gesucht ist `e2e/word-list.spec.ts` mit einem einzigen Test, **"deletes a word from the grid"**, gegen eine **gemockte API**. Das Backend muss dafür nicht laufen.
 
-1. **Arrange:** mock `GET /api/words` to return two words, 茶 (id 2, chá, tea) and 水 (id 11, shuǐ, water). Mock `DELETE /api/words/2` to answer `204`. Any other request to `/api` should fail the test, so that a typo in a URL can't pass silently.
-2. **Act:** open `/words`, then click "Delete" in the row of 茶 and confirm in the DevExtreme dialog.
+1. **Arrange:** `GET /api/words` wird gemockt und liefert zwei Wörter: 茶 (Id 2, chá, tea) und 水 (Id 11, shuǐ, water). `DELETE /api/words/2` wird mit `204` beantwortet. Jeder andere Request an `/api` soll den Test scheitern lassen, damit ein Tippfehler in einer URL nicht unbemerkt bleibt.
+2. **Act:** `/words` öffnen, in der Zeile von 茶 auf «Delete» klicken und im Dialog von DevExtreme bestätigen.
 3. **Assert:**
-   - before deleting, the grid shows two data rows;
-   - a `DELETE` request was sent to `/api/words/2`, and only that one;
-   - after deleting, the row of 茶 is gone, the row of 水 is still there, and the summary reads "1 words".
+   - Vor dem Löschen zeigt das Grid zwei Datenzeilen.
+   - Ein `DELETE`-Request ging an `/api/words/2`, und zwar genau einer.
+   - Nach dem Löschen ist die Zeile von 茶 weg, die von 水 noch da, und die Zusammenfassung lautet «1 words».
 
-Constraints:
+**Spielregeln:**
 
-- Use role, text or placeholder locators. Avoid DevExtreme's CSS classes except where there's no alternative, and say in a comment why.
-- No `waitForTimeout`.
-- The grid reloads after a delete. Your mock must return the right data on that second `GET`, so it needs some state.
+- Locators suchen über Rolle, Text oder Placeholder. CSS-Klassen von DevExtreme sind nur erlaubt, wenn es nicht anders geht, und dann mit einem Kommentar zur Begründung.
+- Kein `waitForTimeout`.
+- Nach dem Löschen lädt das Grid neu. Bei diesem zweiten `GET` muss der Mock die richtigen Daten liefern, er braucht also ein Gedächtnis.
 
-Hints, if you're stuck:
+**Tipps, falls es stockt:**
 
-- Use `codegen` or the UI mode's locator picker to see what roles DevExtreme gives the grid, its rows, the Delete link and the dialog buttons.
-- Start `waitForRequest` **before** the click that triggers the request, then `await` it afterwards. Otherwise the request can happen before you start listening.
-- `route.request().method()` tells you whether a matched request is a `GET` or a `DELETE`.
+- `codegen` und der Locator-Picker im UI-Modus zeigen, welche Rollen DevExtreme dem Grid, den Zeilen, dem Delete-Link und den Buttons im Dialog gibt.
+- `waitForRequest` muss **vor** dem Klick starten, der den Request auslöst. Das `await` darauf folgt danach. Sonst ist der Request womöglich schon vorbei, bevor darauf gewartet wird.
+- `route.request().method()` verrät, ob ein abgefangener Request ein `GET` oder ein `DELETE` ist.
 
-Bonus, if you have time:
+**Bonus für Unermüdliche:**
 
-- **Search:** typing "tea" in the search box sends `GET /api/words?q=tea`. Assert on the query parameter with `new URL(request.url()).searchParams`.
-- **Unsaved changes guard:** on `/words/new`, type a hanzi and click "Words". The guard uses the browser's native `confirm()`: handle it with `page.once('dialog', d => d.dismiss())` and check you stay on the form, then accept it and check you've left.
+- **Suche:** «tea» im Suchfeld schickt `GET /api/words?q=tea`. Der Query-Parameter lässt sich mit `new URL(request.url()).searchParams` prüfen.
+- **Guard für ungespeicherte Änderungen:** Auf `/words/new` ein Hanzi eingeben und auf «Words» klicken. Der Guard verwendet das native `confirm()` des Browsers, das sich mit `page.once('dialog', d => d.dismiss())` behandeln lässt. Nach dem Ablehnen muss das Formular noch offen sein, nach dem Bestätigen nicht mehr.
 
 ### Check
 
 ```bash
-npm run e2e        # green, with the backend stopped
+npm run e2e        # grün, bei gestopptem Backend
 ```
 
-Then break the app on purpose to make sure the test can fail: in `word.service.ts`, change the delete URL to `/api/word/${id}`. The test must go red with a clear message. Undo the change.
+Ein Test, der nie rot war, beweist wenig. Deshalb wird die App nun absichtlich beschädigt: In `word.service.ts` wird die URL zum Löschen zu `/api/word/${id}`. Der Test muss rot werden, mit einer verständlichen Meldung. Danach wird die Änderung rückgängig gemacht.
 
 ### Quiz 13
 
-1. Why prefer `getByRole` to CSS selectors? When is a `data-testid` the right choice?
-2. What is auto-waiting, and why does it make `waitForTimeout` an anti-pattern?
-3. Mocked API vs real backend in e2e tests: one advantage and one risk of each. How would you seed and clean up data for a full-stack test?
-4. Why must `waitForRequest` start before the click?
-5. A test passes locally and fails in CI once in ten runs. How do you investigate? What does the trace show you?
-6. Where does an e2e test sit in the testing pyramid, and which flows of HuaYuan would you cover with one?
+1. Warum `getByRole` statt CSS-Selektoren? Wann ist eine `data-testid` die richtige Wahl?
+2. Was ist Auto-Waiting, und warum macht es `waitForTimeout` zum Anti-Pattern?
+3. Gemockte API oder echtes Backend in E2E-Tests: Welchen Vorteil und welches Risiko hat jede Variante? Wie lassen sich für einen Test durch den ganzen Stack Daten anlegen und aufräumen?
+4. Warum muss `waitForRequest` vor dem Klick starten?
+5. Ein Test läuft lokal durch und scheitert in der CI bei jedem zehnten Lauf. Wie lässt sich die Ursache finden? Was zeigt der Trace?
+6. Wo steht ein E2E-Test in der Testpyramide, und welche Abläufe von HuaYuan verdienen einen?
 
 <details>
-<summary>A solution</summary>
+<summary>Eine Lösung (am besten erst nach einem eigenen Versuch)</summary>
 
 ```ts
 import { expect, test } from '@playwright/test';
@@ -126,7 +141,7 @@ test('deletes a word from the grid', async ({ page }) => {
   const unexpected: string[] = [];
   let deleteCount = 0;
 
-  // Playwright tries routes in reverse order of registration, so this catch-all runs last.
+  // Playwright prüft Routen in umgekehrter Reihenfolge der Registrierung: Dieses Auffangnetz kommt zuletzt.
   await page.route('**/api/**', (route) => {
     unexpected.push(`${route.request().method()} ${route.request().url()}`);
     return route.abort();
@@ -137,20 +152,20 @@ test('deletes a word from the grid', async ({ page }) => {
   await page.route('**/api/words/2', (route) => {
     if (route.request().method() !== 'DELETE') return route.fallback();
     deleteCount++;
-    words = words.filter((w) => w.id !== 2); // the grid's reload must see the change
+    words = words.filter((w) => w.id !== 2); // das Neuladen des Grids muss die Änderung sehen
     return route.fulfill({ status: 204 });
   });
 
   await page.goto('/words');
 
-  // Filtering on the hanzi keeps only data rows, not the header or summary rows.
+  // Der Filter auf die Hanzi lässt nur Datenzeilen übrig, nicht Kopf- oder Summenzeile.
   const dataRows = page.getByRole('row').filter({ hasText: /茶|水/ });
   const teaRow = page.getByRole('row').filter({ hasText: '茶' });
   await expect(dataRows).toHaveCount(2);
 
   const deleteRequest = page.waitForRequest((r) => r.method() === 'DELETE');
-  // Check the role with codegen: depending on the version, DevExtreme renders the Delete
-  // action as a link or as a button.
+  // Prüf die Rolle mit codegen: Je nach Version rendert DevExtreme die Delete-Aktion
+  // als Link oder als Button.
   await teaRow.getByRole('link', { name: 'Delete' }).click();
   await page.getByRole('button', { name: 'Yes' }).click();
 
@@ -163,6 +178,15 @@ test('deletes a word from the grid', async ({ page }) => {
 });
 ```
 
-Things worth saying about it in an interview: the mock holds state, so the reload after the delete sees the change; the catch-all turns an unknown request into a failure instead of a hang; `waitForRequest` starts before the click; and every assertion on the page is a retrying `await expect(...)`, so there is no sleep anywhere.
+Gute Argumente fürs Interview:
+
+- Der Mock hat ein Gedächtnis, deshalb sieht das Neuladen nach dem Löschen die Änderung.
+- Das Auffangnetz macht aus einem unbekannten Request einen Fehler, statt ihn unbemerkt zu lassen.
+- `waitForRequest` startet vor dem Klick.
+- Jede Assertion auf der Seite ist ein `await expect(...)`, das von selbst wiederholt wird. Deshalb steht nirgends ein Sleep.
 
 </details>
+
+---
+
+**Ende der Staffel.** 茶 ist gelöscht, zumindest im Mock. Entstanden ist eine App, die vom Button bis zur Datenbank keine Geheimnisse mehr hat. In der [TODO.md](../TODO.md) wartet die nächste Staffel: HuaYuan, der Garten der Worte.

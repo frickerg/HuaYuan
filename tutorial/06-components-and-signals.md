@@ -1,132 +1,139 @@
-# Part 2: Frontend
+# Teil 2: Frontend
 
-## Chapter 6: Components and signals
+## Kapitel 6: Components und Signals
 
-### Classic Angular vs modern Angular
+**Was bisher geschah:** Das Backend ist fertig und getestet. Zehn Wörter liegen bereit, aber niemand bekommt sie zu Gesicht.
 
-A quick map. Each item is explained below or in later chapters.
+**In dieser Folge:** Die erste sichtbare Oberfläche entsteht: eine Wortliste mit Suche und Löschknopf. Das Backend bleibt noch aussen vor, die Daten sind vorerst erfunden. Im Mittelpunkt steht eine Frage, die Angular und React grundverschieden beantworten: Woher weiss die Seite, dass sich etwas geändert hat?
 
-| Classic Angular | Modern Angular |
+### Klassisches und modernes Angular
+
+Im Netz und in bestehenden Projekten kommen beide Varianten vor. Diese Tabelle dient zum Nachschlagen, alle Begriffe werden später noch erklärt.
+
+| Klassisches Angular | Modernes Angular |
 |-----------|-----|
-| `NgModule` declares components | **Standalone components** import what they use directly |
-| `@Input() word: Word` | **`word = input.required<Word>()`**, a signal |
+| `NgModule` deklariert Components | **Standalone Components** importieren direkt, was sie benutzen |
+| `@Input() word: Word` | **`word = input.required<Word>()`**, ein Signal |
 | `@Output() deleted = new EventEmitter<Word>()` | **`deleted = output<Word>()`** |
-| Two-way `@Input` + `@Output` pair | **`model()`** |
-| `*ngIf`, `*ngFor`, `ngSwitch` | **`@if`, `@for` (with `track`), `@switch`**; `@defer` for lazy chunks; `@let` for local variables |
-| State in fields; zone.js triggers change detection | **Signals** (`signal`, `computed`, `effect`); this app runs **without zone.js** |
-| Constructor injection | **`inject()`** |
-| `AppModule` providers | `app.config.ts` with `provideRouter()`, `provideHttpClient()` |
+| Zwei-Wege-Paar aus `@Input` + `@Output` | **`model()`** |
+| `*ngIf`, `*ngFor`, `ngSwitch` | **`@if`, `@for` (mit `track`), `@switch`**; `@defer` für Lazy Chunks; `@let` für lokale Variablen |
+| State in Feldern, zone.js stösst die Change Detection an | **Signals** (`signal`, `computed`, `effect`); diese App läuft **ohne zone.js** |
+| Constructor Injection | **`inject()`** |
+| Provider im `AppModule` | `app.config.ts` mit `provideRouter()`, `provideHttpClient()` |
 | Karma + Jasmine | **Vitest** |
-| `ng build` with webpack | esbuild + Vite (much faster) |
+| `ng build` mit webpack | esbuild + Vite (deutlich schneller) |
 
-### Core concept: an Angular component, seen from React
+### Kernkonzept: Angular Components im Vergleich mit React
 
-An Angular component is a **TypeScript class** with a `@Component` decorator. The decorator gives the class:
-- a **`selector`**: the HTML tag that uses it, such as `<app-word-card />`;
-- a **template**: HTML with Angular syntax, inline (`template`) or in a separate file (`templateUrl`);
-- styles that apply to this component only;
-- **`imports`**: the other components and directives its template uses. A component can't use `<app-word-card>` unless `WordCard` is in its `imports`.
+Eine Angular Component ist eine **TypeScript-Klasse** mit dem Decorator `@Component`. Dazu gehören:
 
-The big difference from React: **the class is created once and lives as long as the component is on screen**. There's no render function that runs again on every change, and so no hooks rules, no dependency arrays and no stale closures. Fields hold the state, methods handle events, and the template reads both.
+- ein **`selector`**, also das HTML-Tag, mit dem sie eingesetzt wird, etwa `<app-word-card />`,
+- ein **Template**: HTML mit Angular-Syntax, direkt in der Klasse (`template`) oder in einer eigenen Datei (`templateUrl`),
+- Styles, die nur für diese Component gelten,
+- **`imports`**: die anderen Components und Direktiven, die im Template vorkommen. Ohne `WordCard` in den `imports` ist `<app-word-card>` ein unbekanntes Tag.
+
+Und nun der grosse Unterschied zu React: **Die Klasse wird einmal erzeugt und bleibt bestehen, solange die Component auf dem Bildschirm ist.** Es gibt keine Render-Funktion, die bei jeder Änderung von vorn beginnt. Damit entfallen auch die Rules of Hooks, Dependency Arrays und Stale Closures. Felder halten den State, Methoden behandeln Events, das Template liest beides.
 
 ```
-React: the function runs again on every change
-  setCount(5) ──► WordList() runs again ──► new virtual DOM ──► diff ──► patch the DOM
+React: Die Funktion läuft bei jeder Änderung neu
+  setCount(5) ──► WordList() läuft neu ──► neues Virtual DOM ──► Diff ──► DOM anpassen
 
-Angular: the class is created once, then signals update only what reads them
-  new WordList()   once, when the component appears
-  count.set(5) ──► only the text node that shows count() changes
+Angular: Die Klasse entsteht einmal, danach aktualisieren Signals nur, was sie liest
+  new WordList()   einmal, wenn die Component erscheint
+  count.set(5) ──► nur der Textknoten, der count() anzeigt, ändert sich
 ```
 
-Template syntax, compared with JSX:
+Die Template-Syntax neben JSX:
 
-| Angular template | React JSX | Meaning |
-|------------------|-----------|---------|
-| `{{ word().hanzi }}` | `{word.hanzi}` | show a value |
-| `[value]="query()"` | `value={query}` | bind a property (one way, into the element) |
-| `(click)="remove(w)"` | `onClick={() => remove(w)}` | listen to an event; `$event` is the event object |
-| `@if (cond) { ... } @else { ... }` | `{cond ? ... : ...}` | conditional |
-| `@for (w of words(); track w.id) { ... }` | `{words.map(w => <X key={w.id} />)}` | list; `track` is React's `key` |
+| Angular-Template | React JSX | Bedeutung |
+|------------------|-----------|-----------|
+| `{{ word().hanzi }}` | `{word.hanzi}` | einen Wert anzeigen |
+| `[value]="query()"` | `value={query}` | eine Property binden (eine Richtung, ins Element hinein) |
+| `(click)="remove(w)"` | `onClick={() => remove(w)}` | auf ein Event hören; `$event` ist das Event-Objekt |
+| `@if (cond) { ... } @else { ... }` | `{cond ? ... : ...}` | Bedingung |
+| `@for (w of words(); track w.id) { ... }` | `{words.map(w => <X key={w.id} />)}` | Liste; `track` ist Reacts `key` |
 
-**Standalone components:** classic Angular grouped components into `NgModule`s, and a component could only be used where its module was imported. Today every component is standalone and lists its own `imports`, like ES module imports in React. `NgModule` is legacy.
+Eselsbrücke: Eckige Klammern führen Daten **hinein**, runde Klammern führen Events **heraus**.
 
-### Core concept: signals
+**Standalone Components:** Früher wurden Components in `NgModule`s gruppiert und waren nur dort verwendbar, wo ihr Modul importiert war. Heute ist jede Component standalone und listet ihre `imports` selbst auf, wie ES-Module-Imports in React. `NgModule` gilt als veraltet.
 
-A **signal** is a value wrapper that knows who reads it:
+### Kernkonzept: Signals
+
+Ein **Signal** umhüllt einen Wert und weiss, wer ihn liest:
 
 ```ts
-const count = signal(0);   // create
-count();                   // read: call it like a function
-count.set(5);              // replace
-count.update((n) => n + 1);   // derive the new value from the old one
+const count = signal(0);   // anlegen
+count();                   // lesen: wie eine Funktion aufrufen
+count.set(5);              // ersetzen
+count.update((n) => n + 1);   // neuen Wert aus dem alten ableiten
 ```
 
-When the template reads `count()`, Angular records the dependency. When `count` changes, Angular updates **exactly the parts of the DOM that read it**: there's no virtual DOM diff and no re-render of the whole component.
+Das Prinzip gleicht einem Zeitungsabo. Liest das Template `count()`, trägt Angular es als Abonnenten ein. Ändert sich `count`, wird **genau dort im DOM aktualisiert, wo der Wert gelesen wird**. Virtual DOM, Diff und ein Re-Render der ganzen Component entfallen.
 
 ```
-words = signal([...])       query = signal('')        writable: you call set / update
+words = signal([...])       query = signal('')        beschreibbar: über set / update
         │                           │
         └─────────────┬─────────────┘
                       ▼
-filtered = computed(() => words().filter(... query() ...))    derived, cached
+filtered = computed(() => words().filter(... query() ...))    abgeleitet, gecacht
                       │
                       ▼
-count = computed(() => filtered().length)                     derived from a derived one
+count = computed(() => filtered().length)                     abgeleitet vom Abgeleiteten
                       │
                       ▼
-template: {{ count() }} and @for (w of filtered(); ...)       only these spots update
+Template: {{ count() }} und @for (w of filtered(); ...)       nur diese Stellen ändern sich
 
-typing in the search box: query.set('t') → filtered → count → the DOM that reads them
+Eingabe im Suchfeld: query.set('t') → filtered → count → die DOM-Stellen, die sie lesen
 ```
 
-- **`computed(() => ...)`** is a read-only signal derived from others, like `useMemo` with automatic dependencies: it tracks every signal it reads, caches the result, and recalculates only when one of them changes.
-- **`effect(() => ...)`** runs code when the signals it reads change, like `useEffect`, again with automatic dependencies. Use it for side effects (logging, `localStorage`, a third-party library), never to compute one signal from another: that's what `computed` is for.
-- **Signals compare by reference**, like React state. `words().push(x)` changes the array without Angular knowing. Always produce a new value: `words.update((ws) => [...ws, x])`.
+- **`computed(() => ...)`** ist ein schreibgeschütztes Signal, das sich aus anderen ergibt. Wie `useMemo`, nur findet es seine Abhängigkeiten selbst: Es merkt sich jedes gelesene Signal, cacht das Ergebnis und rechnet erst neu, wenn sich eines davon ändert.
+- **`effect(() => ...)`** führt Code aus, wenn sich gelesene Signals ändern. Wie `useEffect`, wieder mit automatischen Abhängigkeiten. Gedacht ist es für Nebenwirkungen (Logging, `localStorage`, externe Libraries). Um ein Signal aus einem anderen zu berechnen, ist `computed` zuständig.
+- **Signals vergleichen per Referenz**, wie React-State. `words().push(x)` verändert das Array, ohne dass Angular es bemerkt. Es muss immer ein neuer Wert entstehen: `words.update((ws) => [...ws, x])`.
 
-### Core concept: inputs, outputs and data flow
+### Kernkonzept: Inputs, Outputs und der Datenfluss
 
-Data goes **down** through inputs and events go **up** through outputs, as with props and callback props in React:
+Daten fliessen durch Inputs **nach unten**, Events steigen durch Outputs **nach oben**. In React sind das Props und Callback-Props:
 
 ```
-                    WordList (parent)
+                    WordList (Parent)
                       │          ▲
      [word]="w"       │          │   (deleted)="remove($event)"
-     data goes down   │          │   events go up
+     Daten nach unten │          │   Events nach oben
                       ▼          │
-                    WordCard (child)
+                    WordCard (Child)
      word = input.required<Word>()     deleted = output<Word>()
-     template reads word()             this.deleted.emit(word)
+     das Template liest word()         this.deleted.emit(word)
 ```
 
-- **`word = input.required<Word>()`** declares a prop. It's a signal, so the template reads `word()`. The parent binds it with `[word]="..."`.
-- **`deleted = output<Word>()`** declares an event. The child calls `this.deleted.emit(word)`, and the parent listens with `(deleted)="remove($event)"`, where `$event` is the emitted value.
-- **`model()`** declares a two-way binding, the replacement for an `@Input`/`@Output` pair.
+- **`word = input.required<Word>()`** deklariert eine Prop. Sie ist ein Signal, deshalb liest das Template `word()`. Der Parent bindet sie mit `[word]="..."`.
+- **`deleted = output<Word>()`** deklariert ein Event. Das Child ruft `this.deleted.emit(word)` auf, der Parent hört mit `(deleted)="remove($event)"` zu. `$event` ist der mitgeschickte Wert.
+- **`model()`** deklariert eine Bindung in beide Richtungen und ersetzt das Paar aus `@Input` und `@Output`.
 
-Components that aren't parent and child share state through a **service** (chapter 7), roughly where React would use Context or a store.
+Components, die nicht Parent und Child sind, teilen sich State über einen **Service** (Kapitel 7). In React käme dafür Context oder ein Store zum Einsatz.
 
-### Core concept: change detection
+### Kernkonzept: Change Detection
 
-**Change detection** is how Angular decides when to update the DOM.
+**Change Detection** bezeichnet das Verfahren, mit dem Angular entscheidet, wann das DOM aktualisiert wird. Früher glich es einem Hausmeister, der bei jedem Geräusch durch alle Zimmer ging und nachsah. Mit Signals klingelt es genau in dem Zimmer, um das es geht.
 
 ```
-zone.js (classic)                          signals (zoneless, this app)
-any click, timer or HTTP response          count.set(5)
+zone.js (klassisch)                        Signals (zoneless, diese App)
+Klick, Timer oder HTTP-Response            count.set(5)
         │                                          │
         ▼                                          ▼
-re-check every binding of every component  update the bindings that read count()
-  App  WordList  WordCard  WordCard ...      just that one text node
+jede Bindung jeder Component neu prüfen    nur die Bindungen, die count() lesen
+  App  WordList  WordCard  WordCard ...      genau dieser eine Textknoten
 ```
 
-- **Classic Angular** used **zone.js**, a library that patches every browser async API (clicks, timers, HTTP). After any of them, Angular re-checked the bindings of every component, everywhere. It worked automatically but did a lot of unnecessary work.
-- **`ChangeDetectionStrategy.OnPush`** told Angular to skip a component unless one of its inputs changed (by reference), an event fired inside it, or it was explicitly marked. All components in this guide use it.
-- **Today**, signals tell Angular precisely what changed, so zone.js isn't needed anymore. This app is **zoneless**: there is no `zone.js` in `package.json`. In practice, state the template displays should live in signals, or the view won't update.
+- **Klassisches Angular** nutzte **zone.js**, eine Library, die sich in die asynchronen APIs des Browsers einklinkt (Klicks, Timer, HTTP). Nach jedem solchen Ereignis prüfte Angular alle Bindungen in allen Components. Das funktionierte von allein, war aber viel unnötige Arbeit.
+- **`ChangeDetectionStrategy.OnPush`** weist Angular an, eine Component zu überspringen, ausser ein Input hat sich geändert (per Referenz), in ihr wurde ein Event ausgelöst, sie wurde ausdrücklich markiert, oder ein Signal, das ihr Template liest, hat einen neuen Wert. Seit Angular 22 ist `OnPush` der Standard. In den Beispielen steht es trotzdem ausdrücklich da, weil es in bestehenden Projekten überall vorkommt.
+- **Heute** melden Signals genau, was sich geändert hat, und zone.js ist überflüssig. Diese App ist **zoneless**, in der `package.json` steht kein `zone.js`. Daraus folgt: State, den das Template anzeigt, gehört in ein Signal. Sonst ändert sich zwar der Wert, auf dem Bildschirm aber nichts.
 
-**`track` in `@for`** gives each item a stable identity (`word.id`), like React's `key`. When the list changes, Angular moves, adds and removes only the DOM nodes it needs to instead of rebuilding them all.
+**`track` in `@for`** gibt jedem Eintrag eine feste Identität (`word.id`), wie `key` in React. Ändert sich die Liste, verschiebt, ergänzt und entfernt Angular nur die betroffenen DOM-Knoten, statt alle neu zu bauen.
 
-### Steps
+### Schritte
 
-1. Delete everything in `frontend/src/app/app.html` (it's the placeholder page). Delete `app.spec.ts` too; you'll write a new one in chapter 10.
-2. Create `src/app/words/word.ts`:
+1. Den Inhalt von `frontend/src/app/app.html` löschen, es ist nur eine Platzhalterseite. Auch `app.spec.ts` löschen, in Kapitel 10 entsteht eine neue.
+2. `src/app/words/word.ts` anlegen:
 
    ```ts
    export interface Word {
@@ -139,7 +146,7 @@ re-check every binding of every component  update the bindings that read count()
    export type CreateWord = Omit<Word, 'id'>;
    ```
 
-3. Create `src/app/words/word-card.ts`, a presentational component:
+3. `src/app/words/word-card.ts` anlegen. Das ist eine Presentational Component: Sie zeigt an und meldet Klicks, mehr nicht.
 
    ```ts
    import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
@@ -168,7 +175,7 @@ re-check every binding of every component  update the bindings that read count()
    }
    ```
 
-4. Create `src/app/words/word-list.ts`, which holds the state for now:
+4. `src/app/words/word-list.ts` anlegen. Hier liegt vorerst der State:
 
    ```ts
    import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
@@ -211,7 +218,7 @@ re-check every binding of every component  update the bindings that read count()
    }
    ```
 
-5. Show it from the root component. In `app.ts`, replace the `imports` and the class body:
+5. Die Liste einbinden. In `app.ts` werden die `imports` und der Klassenrumpf ersetzt:
 
    ```ts
    import { Component } from '@angular/core';
@@ -226,38 +233,40 @@ re-check every binding of every component  update the bindings that read count()
    export class App {}
    ```
 
-   And in `app.html`:
+   Dazu in `app.html`:
 
    ```html
    <h1>话园 HuaYuan</h1>
    <app-word-list />
    ```
 
-### What happens when the app starts
+### Was beim Start der App passiert
 
-1. `index.html` contains an empty `<app-root>` tag.
-2. `main.ts` calls `bootstrapApplication(App, appConfig)`, like `createRoot(...).render(<App />)` in React.
-3. `appConfig` (in `app.config.ts`) lists the app-wide **providers**: the router, and the HTTP client from chapter 7.
-4. Angular creates `App` inside `<app-root>`. Its template contains `<app-word-list>`, so Angular creates `WordList`, which creates one `WordCard` per word.
+1. In `index.html` steht ein leeres `<app-root>`-Tag.
+2. `main.ts` ruft `bootstrapApplication(App, appConfig)` auf, das Gegenstück zu `createRoot(...).render(<App />)` in React.
+3. `appConfig` (in `app.config.ts`) listet die **Provider** der ganzen App: den Router und ab Kapitel 7 den HTTP-Client.
+4. Angular erzeugt `App` in `<app-root>`. In deren Template steht `<app-word-list>`, also entsteht `WordList`, und die erzeugt eine `WordCard` pro Wort.
 
-About the modifiers in the components:
-- `readonly` stops a field from being reassigned. The signal itself still changes through `set` and `update`.
-- `protected` members are visible to the template but not to other classes. Use it for what only the template needs.
-- `private` members are for the class's own code.
+Kurz zu den Schlüsselwörtern vor den Feldern:
+
+- `readonly` verhindert, dass das Feld neu belegt wird. Der Wert im Signal ändert sich weiterhin über `set` und `update`.
+- `protected` bedeutet: Das Template hat Zugriff, andere Klassen nicht. Das passt für alles, was nur das Template braucht.
+- `private` ist nur für den Code der Klasse selbst.
 
 ### Check
 
-Run `npm start` and open <http://localhost:4200>. Typing "tea" filters the list, the count updates, and Delete removes a card.
+Nach `npm start` ist die App unter <http://localhost:4200> erreichbar. Die Eingabe «tea» lässt nur 茶 übrig, und die Anzahl passt sich an. «Delete» entfernt eine Karte. (Nach dem Neuladen der Seite ist sie wieder da.)
 
 ### Quiz 6
 
-1. What is a standalone component? What replaced `NgModule` declarations?
-2. `signal` vs `computed` vs `effect`: when do you use each? Why shouldn't an `effect` set another signal?
-3. Why does `words().push(w)` fail to update the view while `words.update(...)` works?
-4. What does `OnPush` change? Which three things trigger a re-render of an `OnPush` component?
-5. What is `track` in `@for` for? What goes wrong if you track by index on a list that gets reordered?
-6. How does a child send data to its parent? How do two sibling components share state?
-7. What did zone.js do, and why can modern Angular work without it?
+1. Was ist eine Standalone Component? Was ist an die Stelle der `NgModule`-Deklarationen getreten?
+2. `signal`, `computed`, `effect`: Wann passt was? Warum sollte ein `effect` kein anderes Signal setzen?
+3. Warum aktualisiert `words().push(w)` die Ansicht nicht, `words.update(...)` aber schon?
+4. Was ändert `OnPush`? Welche Auslöser sorgen dafür, dass eine `OnPush`-Component neu geprüft wird? (Drei klassische, dazu kommen Signals.)
+5. Wofür ist `track` in `@for` da? Was geht schief, wenn eine umsortierte Liste nach Index getrackt wird?
+6. Wie schickt ein Child Daten an seinen Parent? Wie teilen sich zwei Geschwister-Components State?
+7. Was hat zone.js gemacht, und warum kommt modernes Angular ohne aus?
 
 ---
 
+**Nächste Folge:** Vorne eine Liste mit zwei erfundenen Wörtern, hinten eine Datenbank mit zehn echten. In [Kapitel 7](07-services-dependency-injection-and-http.md) finden die beiden zueinander, doch der Browser erhebt Einspruch.
