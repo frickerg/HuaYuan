@@ -95,7 +95,7 @@ This section explains the design, so that later changes don't break it by accide
 
 ## Tasks
 
-Starting point: the tutorial in `TUTORIAL.md` is finished. The following already exist and work:
+Starting point: the tutorial in `tutorial/` is finished. The following already exist and work:
 - a `word` feature: entity, repository, service, controller, `GET/POST/DELETE /api/words`, errors returned as `ProblemDetail`;
 - Flyway migrations `V1` (the `word` table) and `V2` (10 seed words), on H2;
 - in Angular: list, detail and form pages for words, the dev proxy, and an error interceptor;
