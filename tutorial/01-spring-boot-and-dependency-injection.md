@@ -1,16 +1,28 @@
-# Teil 1: Backend
+# Teil 1: Der Frühlingspalast (Backend)
 
 ## Kapitel 1: Spring Boot und Dependency Injection
 
-**In dieser Folge:** Zwei kleine Klassen entstehen. Nirgends steht ein `new`, das sie erzeugt, und trotzdem antwortet am Ende ein laufender Webserver mit einem persönlichen Gruss. Woher kommen die Objekte? Wer hat den Server gestartet? Hinter beidem steckt Spring, und das Prinzip dahinter ist das wichtigste im ganzen Backend.
+*Folge 1: Das Erwachen*
+
+Lin Yu schlägt die Augen auf. Über ihr geschnitzte Balken, vor dem Fenster Pflaumenblüten. Eben noch sass sie in ihrer Werkstatt im Lande React und reparierte einen `useEffect`. Nun steht eine Frau in grünem Brokat an ihrem Bett.
+
+«Endlich wach», sagt Oberhofmeisterin Chun. «Im Palast wartet Arbeit.»
+
+«Ich brauche Werkzeug. Ich mache mir schnell ein `new`...»
+
+Die Dienerinnen erstarren. Irgendwo zerspringt eine Teeschale.
+
+«In diesem Haus», sagt Chun sehr ruhig, «ruft niemand selbst `new`.»
+
+**In dieser Folge:** Zwei kleine Klassen treten in den Dienst des Palastes. Nirgends steht ein `new`, das sie erzeugt, und trotzdem antwortet am Ende ein laufender Webserver mit einem persönlichen Gruss. Woher kommen die Objekte? Wer hat den Server gestartet? Hinter beidem steckt Chun, ausserhalb der Palastmauern besser bekannt als **Spring**. Ihr Prinzip ist das wichtigste im ganzen Backend.
 
 Keine andere Folge enthält so viel Theorie. Wer lieber zuerst etwas laufen sieht, beginnt bei den **Schritten**, baut die zwei Klassen und liest danach, was dabei geschehen ist.
 
-### Spring und Spring Boot: Wer ist wer?
+### Spring und Spring Boot: Die Herrin und ihr Haushalt
 
 **Spring** ist ein umfangreiches Framework für Java-Anwendungen. Sein Kern ist ein *Container*, der Objekte erzeugt und miteinander verbindet. Rundherum gibt es Module: Spring MVC für Web-Requests, Spring Data für Datenbanken, Spring Security und viele mehr.
 
-Klassisches Spring verlangte viel Vorarbeit: XML-Dateien, eine `web.xml` und eine WAR-Datei, die in einen separat installierten Tomcat kopiert wurde. **Spring Boot** ist eine Schicht über Spring, die diese Vorarbeit übernimmt:
+Früher war der Dienst bei Hofe eine Qual. Klassisches Spring verlangte Berge von Papier: XML-Dateien, eine `web.xml` und eine WAR-Datei, die in einen separat installierten Tomcat kopiert wurde. **Spring Boot** ist eine Schicht über Spring, die diese Vorarbeit übernimmt:
 
 - **Sinnvolle Voreinstellungen:** Das Web-Modul genügt, und auf Port 8080 läuft ein Webserver, ohne eine Zeile Konfiguration.
 - **Ein eingebauter Server:** Tomcat läuft *innerhalb* der App. Diese ist eine normale `main`-Methode und startet wie `node server.js`.
@@ -24,7 +36,9 @@ Dazu kommen einige Neuerungen im modernen Java, die im Tutorial eine Rolle spiel
 
 ### Kernkonzept: Inversion of Control und Dependency Injection
 
-Ohne Framework besorgt sich eine Klasse selbst, was sie braucht:
+Lin Yu versteht die Aufregung nicht. In ihrer alten Werkstatt nahm sich jeder, was er brauchte. Chun führt sie wortlos in eine Kammer voller identischer, verstaubter Diener. «Jeder Minister hat sich seinen eigenen mitgebracht», sagt sie. «Niemand weiss mehr, welcher der echte ist.»
+
+So sieht eine Klasse aus, die sich ohne Framework selbst besorgt, was sie braucht:
 
 ```java
 class HelloController {
@@ -34,7 +48,7 @@ class HelloController {
 
 Damit bestimmt der `HelloController`, *welcher* `GreetingService` verwendet und wie er gebaut wird. Im Test lässt er sich nicht durch eine Attrappe ersetzen, und jede weitere Klasse mit demselben Bedarf baut sich ihre eigene Kopie.
 
-Bei **Dependency Injection** meldet die Klasse nur ihren Bedarf an, und zwar über die Parameter ihres Konstruktors. Für die Lieferung ist jemand anderes zuständig:
+Chuns Hausordnung heisst **Dependency Injection**. Die Klasse meldet nur ihren Bedarf an, und zwar über die Parameter ihres Konstruktors. Für die Lieferung ist jemand anderes zuständig:
 
 ```java
 class HelloController {
@@ -46,11 +60,11 @@ class HelloController {
 }
 ```
 
-Dieser Jemand ist der **Spring-Container**, auch `ApplicationContext` genannt. Beim Start erledigt er drei Dinge:
+Dieser Jemand ist Chun selbst, technisch gesprochen der **Spring-Container**, auch `ApplicationContext` genannt. Jeden Morgen beim Start erledigt sie drei Dinge. Der Container
 
-1. Er **findet** alle Klassen, die mit `@Component`, `@Service`, `@RestController` und Ähnlichem markiert sind. Das heisst *Component Scanning*.
-2. Er **erzeugt** von jeder eine Instanz. Diese verwalteten Objekte heissen **Beans**.
-3. Er liest die Parameter jedes Konstruktors und **übergibt** die passenden Beans. Um die richtige Reihenfolge kümmert er sich selbst.
+1. **findet** alle Klassen, die mit `@Component`, `@Service`, `@RestController` und Ähnlichem markiert sind. Das heisst *Component Scanning*. Die Annotation ist das Siegel, ohne das niemand in den Dienst aufgenommen wird.
+2. **erzeugt** von jeder eine Instanz. Diese verwalteten Objekte heissen **Beans**.
+3. liest die Parameter jedes Konstruktors und **übergibt** die passenden Beans. Um die richtige Reihenfolge kümmert er sich selbst.
 
 ```
 Ohne DI                                  Mit DI
@@ -65,7 +79,7 @@ HelloController                          │                                  �
 
 Das ist **Inversion of Control**, die Umkehrung der Kontrolle: Nicht der eigene Code ruft `new` auf und verknüpft die Objekte, sondern das Framework. In ASP.NET Core entspricht das `builder.Services.AddScoped<...>()`, nur findet Spring die Klassen über Annotationen statt über eine Registrierungsliste. In React kommt Context dem Prinzip am nächsten: Eine Component erhält einen Wert, ohne ihn selbst zu erzeugen.
 
-**Vier Begriffe, die gern durcheinandergeraten.** Jeder beantwortet eine *andere* Frage:
+**Vier Begriffe, die bei Hofe ständig verwechselt werden.** Jeder beantwortet eine *andere* Frage:
 
 | Begriff | Die Frage | Kurze Antwort |
 |---|---|---|
@@ -74,7 +88,7 @@ Das ist **Inversion of Control**, die Umkehrung der Kontrolle: Nicht der eigene 
 | **Inversion of Control** | *Wer* hat das Sagen? | Das Framework, nicht der eigene Code. Es erzeugt die Objekte, verbindet sie und ruft den eigenen Code im richtigen Moment auf. |
 | **Singleton-Scope** | *Wie viele* Instanzen gibt es? | Eine pro Bean, die sich alle teilen. Das ist eine eigene Entscheidung: DI würde genauso funktionieren, wenn jede Klasse eine frische Instanz bekäme. |
 
-IoC ist das allgemeine Prinzip, DI sein bekanntestes Beispiel. Ein zweites folgt in den Schritten: Die Methode `hello(...)` wird im eigenen Code nirgends aufgerufen. Das übernimmt Spring, sobald ein Request eintrifft.
+IoC ist das allgemeine Prinzip, DI sein bekanntestes Beispiel. Ein zweites folgt in den Schritten: Die Methode `hello(...)` wird im eigenen Code nirgends aufgerufen. Das übernimmt Spring, sobald ein Request eintrifft. Bei Hofe spricht niemand ungefragt, es wird gerufen.
 
 Der Satz «Ein Objekt wird herumgereicht, statt es ständig neu zu erzeugen» vermischt also zwei Dinge. Das *Herumreichen* ist DI, dass es *nur eines davon* gibt, ist Singleton-Scope. Im Interview lohnt es sich, beides sauber zu trennen.
 
@@ -105,6 +119,10 @@ In der IDE lässt sich das nachprüfen: Über der Definition von `@Service` steh
 
 ### Kernkonzept: Constructor Injection oder Field Injection?
 
+In der Nacht klopft es. Ein hagerer Mann in Grau steht vor der Tür, das Gesicht im Schatten: Kanzler Wu. Sein Name schreibt sich 无, «nichts».
+
+«Warum so umständlich, Meisterin Lin?», flüstert er. «Lasst den Konstruktor leer. Ich lege die Diener später hinein. Bestimmt.»
+
 Für die Übergabe gibt es zwei gängige Wege. Bei der **Field Injection** steht `@Autowired` auf einem Feld:
 
 ```java
@@ -130,7 +148,7 @@ public class HelloController {
 }
 ```
 
-Field Injection braucht weniger Code und wirkt deshalb verlockend. Trotzdem spricht fast alles für den Konstruktor:
+Das ist Wus Angebot. Field Injection braucht weniger Code und wirkt deshalb verlockend. Trotzdem spricht fast alles für den Konstruktor:
 
 | | Field Injection | Constructor Injection |
 |---|---|---|
@@ -139,11 +157,13 @@ Field Injection braucht weniger Code und wirkt deshalb verlockend. Trotzdem spri
 | **Sichtbare Abhängigkeiten** | versteckt zwischen den anderen Feldern | der Konstruktor listet alles auf, was die Klasse braucht. Stehen dort 8 Parameter, ist sie offensichtlich für zu vieles zuständig |
 | **Fehlende Abhängigkeit** | das Objekt kann unvollständig existieren, der Fehler durch `null` zeigt sich erst später | ohne Abhängigkeiten entsteht das Objekt gar nicht erst |
 
-Auf TypeScript übertragen: Constructor Injection gleicht einer Funktion, die alles Nötige als Parameter erhält. Field Injection gleicht einer Funktion, die globale Variablen liest und darauf vertraut, dass sie jemand rechtzeitig gesetzt hat.
+Lin Yu erinnert sich an ihr altes Handwerk und durchschaut den Kanzler. Constructor Injection gleicht einer Funktion, die alles Nötige als Parameter erhält. Field Injection gleicht einer Funktion, die globale Variablen liest und darauf vertraut, dass sie jemand rechtzeitig gesetzt hat. Bleibt dieser Jemand aus, steht dort `null`. Wus wahrer Name.
 
 ### Kernkonzept: `@Component` oder `@Bean`?
 
-In beiden Fällen entsteht eine Bean. Der Unterschied liegt darin, **wo die Annotation steht**, und das hängt davon ab, ob sich die Klasse bearbeiten lässt.
+«Und Gäste aus fremden Reichen?», fragt Lin Yu am nächsten Morgen. «Sie tragen unser Siegel nicht.» Chun lächelt zum ersten Mal. «Für Gäste schreiben wir eine Einladung.»
+
+Das Siegel ist `@Component`, die Einladung ist `@Bean`. In beiden Fällen entsteht eine Bean. Der Unterschied liegt darin, **wo die Annotation steht**, und das hängt davon ab, ob sich die Klasse bearbeiten lässt.
 
 **`@Component` (oder `@Service` usw.) steht auf einer selbst geschriebenen Klasse.** Der Scan findet sie, Spring ruft ihren Konstruktor auf.
 
@@ -180,7 +200,9 @@ für:       Services, Controller, ...      für:       Klassen aus JDK und Libra
 
 `@Bean`-Methoden eignen sich auch, wenn ein blosser Konstruktoraufruf nicht genügt: wenn mehrere Properties zu lesen sind, zwischen Implementierungen gewählt oder ein Library-Client eingestellt werden muss.
 
-### Kernkonzept: Bean-Scopes, oder warum Anna plötzlich Ben heisst
+### Kernkonzept: Bean-Scopes und die vertauschten Gäste
+
+Skandal beim Neujahrsempfang. Lady Anna verneigt sich, und der Herold ruft laut in den Saal: «Willkommen, Ben!» Entsetztes Schweigen hinter den Fächern. War es Verrat?
 
 Der **Scope** einer Bean legt fest, wie viele Instanzen Spring erzeugt und wie lange sie leben:
 
@@ -191,7 +213,7 @@ Der **Scope** einer Bean legt fest, wie viele Instanzen Spring erzeugt und wie l
 | **request** | eine pro HTTP-Request | `@RequestScope` |
 | **session** | eine pro HTTP-Session eines Users | `@SessionScope` |
 
-Fast immer ist Singleton richtig, auch diese App braucht nichts anderes. Eine Falle gibt es allerdings. Tomcat bearbeitet Requests auf vielen Threads gleichzeitig, und alle verwenden *dieselbe* Instanz. Die folgende Version ist deshalb falsch:
+Kein Verrat, nur ein schlechtes Gedächtnis zur falschen Zeit. Fast immer ist Singleton richtig, auch diese App braucht nichts anderes. Tomcat bearbeitet Requests aber auf vielen Threads gleichzeitig, und alle verwenden *dieselbe* Instanz. Ein einziger Herold begrüsst also alle Gäste. Wehe, er notiert sich den Namen auf einem gemeinsamen Zettel:
 
 ```java
 @Service
@@ -213,11 +235,13 @@ Thread A:  currentName = "Anna" ............ return "Hello, " + currentName  →
 Thread B:            currentName = "Ben" ... return "Hello, " + currentName  →  "Hello, Ben!"
 ```
 
-Bens Name wird genau zwischen Annas Schreib- und Lesezugriff gespeichert, und schon wird Anna als Ben begrüsst. Hier ist das bloss peinlich. Bei echten Daten (wessen Karten sind fällig, wessen Antwort wird bewertet) geraten die Konten zweier Menschen durcheinander. Besonders tückisch: Solange nur eine Person die App benutzt, fällt der Fehler praktisch nie auf.
+Bens Name wird genau zwischen Annas Schreib- und Lesezugriff gespeichert, und schon wird Anna als Ben begrüsst. Hier kostet das nur das Gesicht. Bei echten Daten (wessen Karten sind fällig, wessen Antwort wird bewertet) geraten die Konten zweier Menschen durcheinander. Besonders tückisch: Solange nur eine Person die App benutzt, fällt der Fehler praktisch nie auf.
 
-Daher die Regel: In die Felder eines Singletons gehört nur, **was sich von Request zu Request nicht ändert**, also andere Beans oder Konfiguration wie `greeting`, am besten `final`. Alles, was zu einem einzelnen Request gehört, steht in Parametern und lokalen Variablen. Davon hat jeder Thread seine eigenen.
+Chuns Regel, in Stein gemeisselt: In die Felder eines Singletons gehört nur, **was sich von Request zu Request nicht ändert**, also andere Beans oder Konfiguration wie `greeting`, am besten `final`. Alles, was zu einem einzelnen Request gehört, steht in Parametern und lokalen Variablen. Davon hat jeder Thread seine eigenen.
 
 ### Kernkonzept: Zwei Beans für denselben Typ
+
+Zwei Männer knien vor dem Thron, in der gleichen Robe, mit dem gleichen Siegel. «Ich bin der Greeter», sagt der eine. «Ich bin der Greeter», sagt der andere auf Chinesisch.
 
 Injiziert wird **nach Typ**: `HelloController(GreetingService s)` verlangt die Bean vom Typ `GreetingService`. Solange es genau eine gibt, ist die Sache klar. Was aber, wenn ein Interface zwei Implementierungen hat?
 
@@ -233,7 +257,7 @@ public class HelloController {
 }
 ```
 
-Spring rät nicht. **Die App bricht den Start ab** und meldet:
+Chun rät nicht. Sie schliesst das Tor. **Die App bricht den Start ab** und meldet:
 
 ```
 Parameter 0 of constructor in io.mugen.huayuan.hello.HelloController required a single bean, but 2 were found:
@@ -241,7 +265,7 @@ Parameter 0 of constructor in io.mugen.huayuan.hello.HelloController required a 
 	- englishGreeter: defined in file [.../EnglishGreeter.class]
 ```
 
-Das ist Absicht und durchaus ein Vorteil: Die Mehrdeutigkeit fällt schon beim Start auf und nicht erst beim ersten Request. Es gibt drei Auswege:
+Das ist Absicht und durchaus ein Vorteil: Die Mehrdeutigkeit fällt schon beim Start auf und nicht erst beim ersten Request. Drei Urteile sind möglich:
 
 1. **`@Primary`** kennzeichnet eine Implementierung als Standard, der überall gilt, wo nichts anderes verlangt wird.
 
@@ -264,13 +288,15 @@ Das ist Absicht und durchaus ein Vorteil: Die Mehrdeutigkeit fällt schon beim S
 
 ### Kernkonzept: Auto-Configuration
 
+Eines beschäftigt Lin Yu noch immer. Die Lampen brennen, bevor jemand sie anzündet. Der Tee steht bereit, bevor jemand danach fragt. «Wer macht das alles?» Chun reicht ihr eine Schriftrolle. Darauf stehen Hunderte Sätze, und jeder beginnt mit «Falls».
+
 `HuaYuanApplication` trägt eine einzige Annotation, `@SpringBootApplication`. In ihr stecken drei:
 
 - `@ComponentScan` durchsucht dieses Package (`io.mugen.huayuan`) **und alle Unterpackages** nach Components.
 - `@Configuration` erlaubt der Klasse, selbst `@Bean`-Methoden zu enthalten. (Genau genommen steht dort `@SpringBootConfiguration`, eine Spezialform davon.)
 - `@EnableAutoConfiguration` schaltet die Voreinstellungen von Spring Boot ein.
 
-Die Annotation umhüllt die anderen Klassen nicht, sie fasst nur drei Annotationen zusammen. Entscheidend ist das **Package**, in dem die Klasse liegt, denn dort beginnt die Suche:
+Die Annotation umhüllt die anderen Klassen nicht, sie fasst nur drei Annotationen zusammen. Entscheidend ist das **Package**, in dem die Klasse liegt. Es ist die Palastmauer, denn nur innerhalb wird gesucht:
 
 ```
 io.mugen.huayuan                     ← hier wohnt HuaYuanApplication: hier beginnt der Scan
@@ -284,7 +310,7 @@ io.mugen.tools
 └── PinyinHelper (@Component)        ❌ nie gescannt: keine Bean
 ```
 
-Eine Klasse ausserhalb dieses Baums löst für sich genommen keinen Fehler aus. Spring bemerkt sie schlicht nicht. Zum Fehler kommt es erst, wenn eine andere Bean sie im Konstruktor verlangt:
+Eine Klasse ausserhalb der Mauer löst für sich genommen keinen Fehler aus. Spring bemerkt sie schlicht nicht. Zum Fehler kommt es erst, wenn eine andere Bean sie im Konstruktor verlangt:
 
 ```
 Parameter 0 of constructor in io.mugen.huayuan.hello.HelloController
@@ -293,7 +319,7 @@ required a bean of type 'io.mugen.tools.PinyinHelper' that could not be found.
 
 Importieren und mit `new` erzeugen lässt sich die Klasse weiterhin wie jede andere. Sie wird nur nicht verwaltet und nicht injiziert. Aus demselben Grund muss die `package`-Zeile zum Ordner passen, sonst landet ein `GreetingService` unbemerkt am falschen Ort.
 
-**Und woher kommt nun der Webserver?** Auto-Configuration ist eine grosse Sammlung von Konfigurationen, die an Bedingungen geknüpft sind. Zum Beispiel: Liegt Tomcat auf dem Classpath und ist noch kein Webserver definiert, wird einer erzeugt. Oder: Ist ein Datenbanktreiber vorhanden, wird ein Connection Pool angelegt. Eine neue Dependency in `build.gradle` schaltet deshalb ein ganzes Feature ein. Gibt es bereits eine eigene Bean desselben Typs, verwendet Boot in aller Regel diese.
+**Und woher kommt nun der Webserver?** Das steht auf der Schriftrolle. Auto-Configuration ist eine grosse Sammlung von Konfigurationen, die an Bedingungen geknüpft sind. Falls Tomcat auf dem Classpath liegt und noch kein Webserver definiert ist, wird einer erzeugt. Falls ein Datenbanktreiber vorhanden ist, wird ein Connection Pool angelegt. Eine neue Dependency in `build.gradle` schaltet deshalb ein ganzes Feature ein. Gibt es bereits eine eigene Bean desselben Typs, verwendet Boot in aller Regel diese.
 
 ```
 auf dem Classpath (build.gradle)    Regel                                   Ergebnis
@@ -317,7 +343,7 @@ Wie Boot entschieden hat, zeigt ein Start mit `--debug` (`./gradlew bootRun --ar
 
 ### Schritte
 
-Genug Theorie, jetzt wird gebaut.
+Chun legt einen Pinsel auf den Tisch. «Genug geredet. Zeigt, was Ihr gelernt habt.»
 
 1. `backend/src/main/java/io/mugen/huayuan/HuaYuanApplication.java` öffnen und lesen. Das ist die ganze App.
 2. In `backend/src/main/resources/application.properties` eine Property ergänzen:
@@ -382,7 +408,7 @@ Genug Theorie, jetzt wird gebaut.
 
 ### Was beim Start passiert
 
-Jetzt lässt sich das Rätsel vom Anfang auflösen:
+Damit ist das Rätsel vom Anfang gelöst. So verläuft ein Morgen im Palast:
 
 1. `./gradlew bootRun` kompiliert den Code und ruft `main` auf, und `main` ruft `SpringApplication.run(...)` auf.
 2. Spring durchsucht `io.mugen.huayuan` und findet `GreetingService` (`@Service`) und `HelloController` (`@RestController`).
@@ -403,12 +429,16 @@ Jetzt lässt sich das Rätsel vom Anfang auflösen:
 
 ### Check
 
+Der Moment der Wahrheit. Der ganze Hof hält den Atem an.
+
 Der `curl` gehört in ein zweites Terminal, das erste ist mit dem Server beschäftigt.
 
 ```bash
 cd backend && ./gradlew bootRun
 curl "localhost:8080/api/hello?name=Guillaume"    # {"message":"Hello, Guillaume!"}
 ```
+
+«Hello, Guillaume!», ruft der Herold. Diesmal stimmt der Name. Chun nickt kaum merklich, doch vor der Beförderung steht das Verhör.
 
 ### Quiz 1
 
@@ -433,4 +463,4 @@ curl "localhost:8080/api/hello?name=Guillaume"    # {"message":"Hello, Guillaume
 
 ---
 
-**Nächste Folge:** Grüssen kann der Server schon. Als Nächstes lernt er Vokabeln, allen voran 茶. Weiter mit [Kapitel 2: Eine REST API](02-a-rest-api.md).
+**Vorschau:** Es ist Mitternacht, als jemand ans Palasttor schlägt. Draussen steht ein Mädchen im Regen, ohne Gepäck, ohne Erinnerung. Auf ihrem Ärmel ist ein einziges Zeichen gestickt: 茶. Kanzler Wu sieht es vom Turm aus und wird bleich. Weiter mit [Folge 2: Eine REST API](02-a-rest-api.md).

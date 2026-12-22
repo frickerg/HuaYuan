@@ -1,14 +1,24 @@
-# Teil 2: Frontend
+# Teil 2: Der Spiegelpalast (Frontend)
 
 ## Kapitel 6: Components und Signals
 
-**Was bisher geschah:** Das Backend ist fertig und getestet. Zehn Wörter liegen bereit, aber niemand bekommt sie zu Gesicht.
+*Folge 6: Der Prinz, der nie neu geboren wird*
 
-**In dieser Folge:** Die erste sichtbare Oberfläche entsteht: eine Wortliste mit Suche und Löschknopf. Das Backend bleibt noch aussen vor, die Daten sind vorerst erfunden. Im Mittelpunkt steht eine Frage, die Angular und React grundverschieden beantworten: Woher weiss die Seite, dass sich etwas geändert hat?
+**Was bisher geschah:** Der Frühlingspalast hat die kaiserliche Prüfung bestanden. Zehn Wörter liegen im Archiv, aber niemand bekommt sie zu Gesicht. Chun schickt Lin Yu über den Fluss.
 
-### Klassisches und modernes Angular
+Tausend Spiegel, und in jedem bewegt sich etwas anderes. Lin Yu atmet auf. Components, Props, Templates: Es riecht nach Heimat.
 
-Im Netz und in bestehenden Projekten kommen beide Varianten vor. Diese Tabelle dient zum Nachschlagen, alle Begriffe werden später noch erklärt.
+«Ihr kommt aus React», sagt Prinz An (安), Herr des Spiegelpalastes. «Man erzählt, dort sterbe eine Component bei jeder Änderung und werde sofort wiedergeboren.»
+
+«Sie wird nur neu gerendert.»
+
+«Hier», sagt der Prinz, «wird einmal geboren. Und dann gelebt.»
+
+**In dieser Folge:** Die erste sichtbare Oberfläche entsteht: eine Wortliste mit Suche und Löschknopf. Das Backend bleibt noch aussen vor, die Figuren an der Wand sind vorerst nur gemalt. Im Mittelpunkt steht eine Frage, die Angular und React grundverschieden beantworten: Woher weiss die Seite, dass sich etwas geändert hat?
+
+### Klassisches und modernes Angular, die alte und die neue Dynastie
+
+Im Netz und in bestehenden Projekten leben beide Dynastien weiter. Diese Tabelle dient zum Nachschlagen, alle Begriffe werden später noch erklärt.
 
 | Klassisches Angular | Modernes Angular |
 |-----------|-----|
@@ -32,7 +42,7 @@ Eine Angular Component ist eine **TypeScript-Klasse** mit dem Decorator `@Compon
 - Styles, die nur für diese Component gelten,
 - **`imports`**: die anderen Components und Direktiven, die im Template vorkommen. Ohne `WordCard` in den `imports` ist `<app-word-card>` ein unbekanntes Tag.
 
-Und nun der grosse Unterschied zu React: **Die Klasse wird einmal erzeugt und bleibt bestehen, solange die Component auf dem Bildschirm ist.** Es gibt keine Render-Funktion, die bei jeder Änderung von vorn beginnt. Damit entfallen auch die Rules of Hooks, Dependency Arrays und Stale Closures. Felder halten den State, Methoden behandeln Events, das Template liest beides.
+Das meinte der Prinz auf dem Balkon, und es ist der grosse Unterschied zu React: **Die Klasse wird einmal erzeugt und bleibt bestehen, solange die Component auf dem Bildschirm ist.** Es gibt keine Render-Funktion, die bei jeder Änderung von vorn beginnt. Damit entfallen auch die Rules of Hooks, Dependency Arrays und Stale Closures. Felder halten den State, Methoden behandeln Events, das Template liest beides.
 
 ```
 React: Die Funktion läuft bei jeder Änderung neu
@@ -57,7 +67,9 @@ Eselsbrücke: Eckige Klammern führen Daten **hinein**, runde Klammern führen E
 
 **Standalone Components:** Früher wurden Components in `NgModule`s gruppiert und waren nur dort verwendbar, wo ihr Modul importiert war. Heute ist jede Component standalone und listet ihre `imports` selbst auf, wie ES-Module-Imports in React. `NgModule` gilt als veraltet.
 
-### Kernkonzept: Signals
+### Kernkonzept: Signals, die Glöckchen im Spiegelsaal
+
+Der Prinz zupft an einem Seidenfaden. Weit hinten im Saal klingelt ein einziges Glöckchen, und nur ein einziger Spiegel dreht sich. Alle anderen bleiben still.
 
 Ein **Signal** umhüllt einen Wert und weiss, wer ihn liest:
 
@@ -68,7 +80,7 @@ count.set(5);              // ersetzen
 count.update((n) => n + 1);   // neuen Wert aus dem alten ableiten
 ```
 
-Das Prinzip gleicht einem Zeitungsabo. Liest das Template `count()`, trägt Angular es als Abonnenten ein. Ändert sich `count`, wird **genau dort im DOM aktualisiert, wo der Wert gelesen wird**. Virtual DOM, Diff und ein Re-Render der ganzen Component entfallen.
+Jeder Spiegel hängt mit einem Faden an genau den Werten, die er zeigt. Liest das Template `count()`, knüpft Angular einen solchen Faden. Ändert sich `count`, wird **genau dort im DOM aktualisiert, wo der Wert gelesen wird**. Virtual DOM, Diff und ein Re-Render der ganzen Component entfallen.
 
 ```
 words = signal([...])       query = signal('')        beschreibbar: über set / update
@@ -90,9 +102,9 @@ Eingabe im Suchfeld: query.set('t') → filtered → count → die DOM-Stellen, 
 - **`effect(() => ...)`** führt Code aus, wenn sich gelesene Signals ändern. Wie `useEffect`, wieder mit automatischen Abhängigkeiten. Gedacht ist es für Nebenwirkungen (Logging, `localStorage`, externe Libraries). Um ein Signal aus einem anderen zu berechnen, ist `computed` zuständig.
 - **Signals vergleichen per Referenz**, wie React-State. `words().push(x)` verändert das Array, ohne dass Angular es bemerkt. Es muss immer ein neuer Wert entstehen: `words.update((ws) => [...ws, x])`.
 
-### Kernkonzept: Inputs, Outputs und der Datenfluss
+### Kernkonzept: Inputs, Outputs und die Etikette zwischen Eltern und Kindern
 
-Daten fliessen durch Inputs **nach unten**, Events steigen durch Outputs **nach oben**. In React sind das Props und Callback-Props:
+Im Spiegelpalast gilt strenge Etikette: Eltern geben, Kinder melden. Daten fliessen durch Inputs **nach unten**, Events steigen durch Outputs **nach oben**. In React sind das Props und Callback-Props:
 
 ```
                     WordList (Parent)
@@ -111,9 +123,11 @@ Daten fliessen durch Inputs **nach unten**, Events steigen durch Outputs **nach 
 
 Components, die nicht Parent und Child sind, teilen sich State über einen **Service** (Kapitel 7). In React käme dafür Context oder ein Store zum Einsatz.
 
-### Kernkonzept: Change Detection
+### Kernkonzept: Change Detection, oder der müde Wächter
 
-**Change Detection** bezeichnet das Verfahren, mit dem Angular entscheidet, wann das DOM aktualisiert wird. Früher glich es einem Hausmeister, der bei jedem Geräusch durch alle Zimmer ging und nachsah. Mit Signals klingelt es genau in dem Zimmer, um das es geht.
+In einer Nische schläft ein alter Mann, die Laterne noch in der Hand. «zone.js», sagt der Prinz mit gedämpfter Stimme. «Er hat dem Palast lange gedient.»
+
+**Change Detection** bezeichnet das Verfahren, mit dem Angular entscheidet, wann das DOM aktualisiert wird. Früher lief der alte Wächter bei jedem Geräusch durch alle Säle und leuchtete in jeden Spiegel. Mit Signals klingelt es genau in dem Saal, um den es geht. Er darf endlich schlafen.
 
 ```
 zone.js (klassisch)                        Signals (zoneless, diese App)
@@ -132,6 +146,8 @@ jede Bindung jeder Component neu prüfen    nur die Bindungen, die count() lesen
 
 ### Schritte
 
+Der Prinz reicht Lin Yu Farbe und Pinsel. «Malt mir, was jenseits des Flusses liegt.»
+
 1. Den Inhalt von `frontend/src/app/app.html` löschen, es ist nur eine Platzhalterseite. Auch `app.spec.ts` löschen, in Kapitel 10 entsteht eine neue.
 2. `src/app/words/word.ts` anlegen:
 
@@ -146,7 +162,7 @@ jede Bindung jeder Component neu prüfen    nur die Bindungen, die count() lesen
    export type CreateWord = Omit<Word, 'id'>;
    ```
 
-3. `src/app/words/word-card.ts` anlegen. Das ist eine Presentational Component: Sie zeigt an und meldet Klicks, mehr nicht.
+3. `src/app/words/word-card.ts` anlegen. Das ist eine Presentational Component, eine vollendete Hofdame: Sie zeigt an und meldet Klicks, mehr nicht.
 
    ```ts
    import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
@@ -175,7 +191,7 @@ jede Bindung jeder Component neu prüfen    nur die Bindungen, die count() lesen
    }
    ```
 
-4. `src/app/words/word-list.ts` anlegen. Hier liegt vorerst der State:
+4. `src/app/words/word-list.ts` anlegen. Hier liegt vorerst der State. Lin Yu malt 茶 so, wie sie sie kennengelernt hat, mit der Nummer 2:
 
    ```ts
    import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
@@ -240,7 +256,7 @@ jede Bindung jeder Component neu prüfen    nur die Bindungen, die count() lesen
    <app-word-list />
    ```
 
-### Was beim Start der App passiert
+### Was geschieht, wenn der Vorhang aufgeht
 
 1. In `index.html` steht ein leeres `<app-root>`-Tag.
 2. `main.ts` ruft `bootstrapApplication(App, appConfig)` auf, das Gegenstück zu `createRoot(...).render(<App />)` in React.
@@ -257,6 +273,8 @@ Kurz zu den Schlüsselwörtern vor den Feldern:
 
 Nach `npm start` ist die App unter <http://localhost:4200> erreichbar. Die Eingabe «tea» lässt nur 茶 übrig, und die Anzahl passt sich an. «Delete» entfernt eine Karte. (Nach dem Neuladen der Seite ist sie wieder da.)
 
+Der Prinz betrachtet das gemalte Zeichen lange. «Wer ist sie?» Ein Diener stolpert gegen den Löschknopf, und 茶 verschwindet von der Wand. Der Prinz erbleicht. «Nur ein Bild», beruhigt ihn Lin Yu und lädt die Seite neu. «Der echten Cha ist nichts geschehen.» Hinter dem Spiegel hört jemand sehr genau zu.
+
 ### Quiz 6
 
 1. Was ist eine Standalone Component? Was ist an die Stelle der `NgModule`-Deklarationen getreten?
@@ -269,4 +287,4 @@ Nach `npm start` ist die App unter <http://localhost:4200> erreichbar. Die Einga
 
 ---
 
-**Nächste Folge:** Vorne eine Liste mit zwei erfundenen Wörtern, hinten eine Datenbank mit zehn echten. In [Kapitel 7](07-services-dependency-injection-and-http.md) finden die beiden zueinander, doch der Browser erhebt Einspruch.
+**Vorschau:** Prinz An schreibt einen Brief über den Fluss. Er wartet einen Tag, zwei Tage, und keine Antwort kommt. Was er nicht weiss: Der Brief wurde nie abgeschickt. Und selbst wenn, der Browser hat die Brücke gesperrt. Weiter mit [Folge 7: Services, Dependency Injection und HTTP](07-services-dependency-injection-and-http.md).

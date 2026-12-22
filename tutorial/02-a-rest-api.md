@@ -1,12 +1,22 @@
 ## Kapitel 2: Eine REST API
 
-**Was bisher geschah:** Spring erzeugt die Objekte, verbindet sie und startet einen Webserver, der höflich grüsst.
+*Folge 2: Das Mädchen am Tor*
 
-**In dieser Folge:** Aus dem Gruss wird eine echte API. Wörter lassen sich auflisten, suchen, anlegen und löschen. Und 茶 hat seinen ersten Auftritt.
+**Was bisher geschah:** Lin Yu, Handwerkerin aus dem Lande React, ist im Frühlingspalast erwacht. Oberhofmeisterin Chun ernennt alle Diener selbst, und ein Server grüsst höflich jeden Gast. Dann klopfte es am Tor.
 
-### Kernkonzept: Die Reise eines Requests
+«Name?», fragt der Torhüter.
 
-Spring MVC hat einen einzigen Haupteingang, das **`DispatcherServlet`**. Jeder HTTP-Request muss hier durch, so wie in Express alles durch den Router der App läuft:
+«Cha.»
+
+«Anliegen?»
+
+Das Mädchen schweigt. Der Regen tropft von ihren Ärmeln. «Ich möchte gefunden werden», sagt sie schliesslich.
+
+**In dieser Folge:** Aus dem Gruss wird eine echte API. Wörter lassen sich auflisten, suchen, anlegen und löschen. 茶 (chá, Tee) erhält einen Platz im Register. Und ein junger Mann namens 水 (shuǐ, Wasser) bleibt nur für einen Augenblick.
+
+### Kernkonzept: Das Tor, durch das jeder muss
+
+Der Palast hat unzählige Säle, aber nur ein Tor: das **`DispatcherServlet`**. Jeder HTTP-Request an Spring MVC muss hier durch, so wie in Express alles durch den Router der App läuft:
 
 ```
 Request  ──► Tomcat ──► Filter ──► DispatcherServlet ──► methode(args)
@@ -18,7 +28,7 @@ DispatcherServlet   findet die Methode zu URL und HTTP-Verb und macht aus Pfad,
                     Query-String und JSON-Body Java-Argumente
 ```
 
-JSON muss also nie von Hand geparst und keine Response selbst geschrieben werden. Eine Methode mit typisierten Parametern und typisiertem Rückgabewert genügt. Annotationen legen fest, woher welcher Wert kommt:
+Der Torhüter liest die Papiere, damit im Palast niemand mehr Papiere lesen muss. JSON wird nie von Hand geparst und keine Response selbst geschrieben. Eine Methode mit typisierten Parametern und typisiertem Rückgabewert genügt. Annotationen legen fest, woher welcher Wert kommt:
 
 - **`@RestController`** markiert eine Klasse, deren Methoden Requests bearbeiten und deren Rückgabewerte als JSON im Response Body landen. Sie entspricht `@Controller` + `@ResponseBody`. Ein einfacher `@Controller` würde stattdessen den Namen eines HTML-Templates zurückgeben.
 - **`@RequestMapping("/api/words")`** auf der Klasse ist das URL-Präfix für alle ihre Methoden.
@@ -39,9 +49,11 @@ PUT /api/words/7?dryRun=true    body: {"hanzi": "...", "pinyin": "...", "meaning
                └─────────────────────────► @PathVariable Long id              (req.params.id)
 ```
 
-### Kernkonzept: Schichten und DTOs
+### Kernkonzept: Schichten und DTOs, die Rangordnung bei Hofe
 
-Der Code besteht aus drei Schichten, und jede hat genau eine Aufgabe:
+Lin Yu will Cha auf kürzestem Weg zum Archiv bringen. Chun stellt sich ihr in den Weg. «Eine Zeremonienmeisterin betritt das Archiv nicht. Ein Archivar spricht nicht mit Gästen. Wer die Rangordnung bricht, bricht das Haus.»
+
+Drei Ränge, und jeder hat genau eine Aufgabe:
 
 | Schicht | Aufgabe | Kennt |
 |---------|-----|-------|
@@ -49,7 +61,7 @@ Der Code besteht aus drei Schichten, und jede hat genau eine Aufgabe:
 | **Service** | Geschäftsregeln («keine doppelten Wörter») | das Repository |
 | **Repository** | Daten lesen und schreiben | die Datenbank |
 
-Jede Schicht ruft nur die direkt unter ihr auf. Das klingt nach Bürokratie, zahlt sich aber in Kapitel 4 aus: Dort weicht der Arbeitsspeicher einer echten Datenbank, und der Controller merkt nichts davon:
+Jede Schicht ruft nur die direkt unter ihr auf. Das klingt nach höfischer Steifheit, rettet aber in Folge 4 den Palast: Dort weicht der Arbeitsspeicher einer echten Datenbank, und der Controller merkt nichts davon.
 
 ```
             Kapitel 2                                   Kapitel 4
@@ -62,7 +74,7 @@ Client ─JSON─► WordController                Client ─JSON─► WordCont
                Map im Arbeitsspeicher                       WordRepository ──► Datenbank
 ```
 
-Ein **DTO** (Data Transfer Object) beschreibt nur, was zwischen Client und Server ausgetauscht wird. Hier gibt es zwei: `CreateWordRequest` (das schickt der Client) und `WordResponse` (das erhält er zurück). Interne Objekte verlassen die App nie direkt. So kann sich das Datenbankmodell ändern, ohne dass Clients davon betroffen sind, und niemand kann Felder mitschicken, die nicht vorgesehen sind, etwa eine `id`. Records eignen sich dafür hervorragend.
+Was im Palast geschieht, bleibt im Palast. Ein **DTO** (Data Transfer Object) beschreibt nur, was das Tor passieren darf. Hier gibt es zwei: `CreateWordRequest` (das schickt der Client) und `WordResponse` (das erhält er zurück). Interne Objekte verlassen die App nie direkt. So kann sich das Datenbankmodell ändern, ohne dass Clients davon betroffen sind, und niemand kann Felder mitschicken, die nicht vorgesehen sind, etwa eine selbst gewählte `id`. Records eignen sich dafür hervorragend.
 
 ```
         draussen (JSON)            │  in der App
@@ -73,7 +85,7 @@ Ein **DTO** (Data Transfer Object) beschreibt nur, was zwischen Client und Serve
               Nur DTOs überqueren diese Linie: Sie sind der Vertrag der API.
 ```
 
-**Statuscodes, die im Interview sitzen müssen:**
+**Die Urteile des Torhüters.** Diese Statuscodes müssen im Interview sitzen:
 
 - `200` OK
 - `201` Created, mit einem `Location`-Header
@@ -85,6 +97,8 @@ Ein **DTO** (Data Transfer Object) beschreibt nur, was zwischen Client und Serve
 - `500` Internal Server Error: Der Fehler liegt beim Server
 
 ### Schritte
+
+Cha soll einen Platz im Haus bekommen. Dafür braucht es zuerst ein Haus.
 
 Neben `hello` kommt ein neues Package `word` hinzu.
 
@@ -119,7 +133,7 @@ Neben `hello` kommt ein neues Package `word` hinzu.
    }
    ```
 
-4. `word/WordService.java` anlegen. Die Wörter liegen vorerst nur im Arbeitsspeicher, in Kapitel 4 kommt die Datenbank.
+4. `word/WordService.java` anlegen. Zwei Bewohnerinnen stehen von Anfang an im Register: 你好 erhält die Nummer 1, 茶 die **Nummer 2**. Diese Zahl wird noch wichtig. Aufbewahrt wird das Register vorerst nur im Arbeitsspeicher, in Folge 4 kommt die Datenbank.
 
    ```java
    package io.mugen.huayuan.word;
@@ -174,7 +188,7 @@ Neben `hello` kommt ein neues Package `word` hinzu.
    }
    ```
 
-   Hier taucht die Falle aus Kapitel 1 wieder auf: Dieser Singleton hat veränderlichen Zustand in seinen Feldern. In diesem Fall ist das gewollt, denn die Wörter gehören allen und keinem einzelnen Request. Genau deshalb braucht es `ConcurrentHashMap` und `AtomicLong`.
+   Hier taucht die Falle vom Neujahrsempfang wieder auf: Dieser Singleton hat veränderlichen Zustand in seinen Feldern. In diesem Fall ist das gewollt, denn die Wörter gehören allen und keinem einzelnen Request. Genau deshalb braucht es `ConcurrentHashMap` und `AtomicLong`.
 
 5. `word/WordController.java` anlegen:
 
@@ -232,7 +246,9 @@ Neben `hello` kommt ein neues Package `word` hinzu.
 
 ### Check
 
-Nach einem Neustart des Backends:
+Während Cha ihren Namen im Register betrachtet, tritt ein junger Mann durchs Tor. 水. Wasser. Ihre Blicke treffen sich, und für einen Moment steht die Zeit still.
+
+Dann nimmt das Schicksal seinen Lauf, nach einem Neustart des Backends:
 
 ```bash
 curl localhost:8080/api/words
@@ -242,6 +258,8 @@ curl -i -X POST localhost:8080/api/words -H 'Content-Type: application/json' \
 curl -i -X DELETE localhost:8080/api/words/3                         # 204
 curl -i localhost:8080/api/words/99                                  # 500, repariert in Kapitel 3
 ```
+
+`201`, willkommen. `204`, verbannt. Zwischen den beiden Befehlen liegt kaum ein Wimpernschlag. Cha steht noch am Tor, als es sich hinter Shui schliesst. «Tee ohne Wasser», murmelt Chun, «ist nur ein trockenes Blatt.»
 
 ### Quiz 2
 
@@ -255,4 +273,4 @@ curl -i localhost:8080/api/words/99                                  # 500, repa
 
 ---
 
-**Nächste Folge:** Der letzte `curl` hat eine Schwachstelle aufgedeckt. Das Wort 99 gibt es nicht, und der Server tut, als wäre er abgestürzt. In [Kapitel 3](03-validation-and-error-handling.md) lernt er Manieren.
+**Vorschau:** Am Morgen fragt jemand nach der Bewohnerin Nummer 99. Es gibt keine Nummer 99. Der Palast gibt das nicht zu, er bricht mit einem `500` zusammen. Und während alle zum Tor starren, geht eine zweite Frau hindurch. Auf ihrem Ärmel steht 茶. Weiter mit [Folge 3: Validierung und Fehlerbehandlung](03-validation-and-error-handling.md).

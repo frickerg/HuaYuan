@@ -1,16 +1,24 @@
 ## Kapitel 4: Persistenz mit JPA und Flyway
 
-**Was bisher geschah:** Die API ist höflich, prüft ihre Eingaben und vergisst bei jedem Neustart alles, was sie gelernt hat.
+*Folge 4: Der Palast, der jeden Morgen vergisst*
 
-**In dieser Folge:** Die Wörter ziehen aus dem Arbeitsspeicher in eine Datenbank um, und der Controller merkt nichts davon. Zu keinem anderen Kapitel gibt es so viele Interviewfragen. Es lohnt sich, langsam vorzugehen und zwischen den Konzepten Pausen einzulegen.
+**Was bisher geschah:** Die Doppelgängerin ist entlarvt, das Gericht spricht Recht. Doch mit jedem Neustart verliert der Palast sein Gedächtnis.
 
-### Kernkonzept: Drei Namen, die zusammengehören
+«Wer seid Ihr?», fragt der Diener, der Lin Yu gestern noch Tee gebracht hat.
 
-Drei Namen fallen ständig gemeinsam, und im Interview wird gern geprüft, ob der Unterschied klar ist:
+Sie legt eine Hand an die kalte Wand. In diesem Haus wurde nie etwas aufgeschrieben. Alles, was der Palast wusste, wusste er nur bis zum Abend.
 
-- **JPA** (Jakarta Persistence) ist die *Spezifikation*: Interfaces und Annotationen (`@Entity`, `@Id`, `EntityManager`), die beschreiben, wie Java-Objekte auf Tabellen abgebildet werden. Eine Datenbank fragt JPA allein nicht ab.
-- **Hibernate** ist die *Implementierung*, die die eigentliche Arbeit erledigt: Es erzeugt das SQL, führt es aus und wandelt Zeilen in Objekte um. Vergleichbar mit der Engine von Prisma oder TypeORM.
-- **Spring Data JPA** baut darauf auf und erspart viel Routinecode. Es genügt ein **Repository-Interface**, die Implementierung dazu liefert Spring beim Start.
+Tief unter dem Hof öffnet Chun eine Tür, die seit Jahren niemand geöffnet hat. Dahinter liegen Regale bis in die Dunkelheit. «Das Archiv», sagt sie. «Es wird Zeit.»
+
+**In dieser Folge:** Die Wörter ziehen in eine Datenbank um, und der Controller merkt nichts davon. Zu keiner anderen Folge gibt es so viele Interviewfragen. Es lohnt sich, langsam vorzugehen und zwischen den Konzepten Pausen einzulegen.
+
+### Kernkonzept: Die drei Hüter des Archivs
+
+Drei Namen stehen über der Tür. Sie fallen ständig gemeinsam, und im Interview wird gern geprüft, ob der Unterschied klar ist:
+
+- **JPA** (Jakarta Persistence) ist *das Gesetz*, also die Spezifikation: Interfaces und Annotationen (`@Entity`, `@Id`, `EntityManager`), die beschreiben, wie Java-Objekte auf Tabellen abgebildet werden. Ein Gesetz arbeitet nicht, eine Datenbank fragt JPA allein nicht ab.
+- **Hibernate** ist *der Archivar*, also die Implementierung, die die eigentliche Arbeit erledigt: Es erzeugt das SQL, führt es aus und wandelt Zeilen in Objekte um. Vergleichbar mit der Engine von Prisma oder TypeORM.
+- **Spring Data JPA** ist *die Sekretärin*. Sie baut darauf auf und erspart viel Routinecode. Es genügt ein **Repository-Interface**, die Implementierung dazu liefert Spring beim Start.
 
 Eine **Entity** ist eine Klasse, die zu einer Tabelle gehört: ein Objekt pro Zeile, ein Feld pro Spalte.
 
@@ -42,7 +50,11 @@ Mehr als dieses Interface ist nicht nötig. Dafür gibt es:
 - **Derived Queries:** Spring liest den *Namen* der Methode. Aus `existsByHanzi` wird sinngemäss die Abfrage «Gibt es in `word` eine Zeile mit `hanzi = ?`». Auch `findByPinyinContainingIgnoreCase` funktioniert.
 - **`@Query`:** Für kompliziertere Fälle wird die Abfrage selbst geschrieben, und zwar in **JPQL**. Das sieht aus wie SQL, verwendet aber die Namen von Entities und Feldern (`Word`, `w.meaning`) statt die von Tabellen und Spalten.
 
-### Kernkonzept: Flyway, das Logbuch der Datenbank
+### Kernkonzept: Flyway, der unbestechliche Chronist
+
+An einem niedrigen Pult sitzt ein alter Mann und schreibt. Kanzler Wu legt einen Beutel Gold neben das Tintenfass. «Nur eine Zeile, Meister Flyway. Auf Seite eins. Niemand wird es merken.»
+
+Der Alte blickt nicht einmal auf. «Die Checksumme merkt es.»
 
 Das Datenbankschema wird versioniert wie Code. In `src/main/resources/db/migration` liegen SQL-Dateien namens `V1__description.sql`, `V2__description.sql` und so weiter. Beim Start prüft Flyway in einer Tabelle, welche davon bereits gelaufen sind, und führt die übrigen der Reihe nach aus. Prisma Migrate und knex arbeiten nach demselben Prinzip.
 
@@ -57,16 +69,22 @@ V1 nachträglich geändert?  Checksumme passt nicht → Flyway verweigert den St
 
 Zwei Regeln:
 
-- **Eine Migration, die irgendwo gelaufen ist, wird nie wieder geändert.** Flyway merkt sich von jeder eine Checksumme und verweigert den Start, wenn sich eine Datei geändert hat. Für jede Änderung am Schema kommt eine neue Migration hinzu. In einem Logbuch wird nichts ausradiert, es wird fortgeführt.
+- **Eine Migration, die irgendwo gelaufen ist, wird nie wieder geändert.** Flyway merkt sich von jeder eine Checksumme und verweigert den Start, wenn sich eine Datei geändert hat. Für jede Änderung am Schema kommt eine neue Migration hinzu. Eine Chronik wird fortgeschrieben, nicht umgeschrieben.
 - **Für das Schema ist Flyway zuständig, nicht Hibernate.** Mit `spring.jpa.hibernate.ddl-auto=validate` *prüft* Hibernate nur, ob Entities und Tabellen zusammenpassen, und bricht andernfalls den Start ab. Hibernate könnte Tabellen auch selbst anlegen oder ändern (`create`, `update`). In Produktion ist das gefährlich: Es kann keine Spalten umbenennen und keine Daten migrieren, und niemand hat das SQL vorher geprüft.
 
-### Kernkonzept: Transaktionen und der Stellvertreter
+### Kernkonzept: Transaktionen und der maskierte Doppelgänger
+
+Lin Yu eilt durch den Gang und hält den Minister `WordService` am Ärmel fest. Er dreht sich um, und sie weicht zurück. Er trägt eine Maske. Seine Haltung stimmt, seine Stimme stimmt, doch er ist es nicht.
+
+«Wie lange schon?», flüstert sie.
+
+«Von Anfang an», sagt die Maske. «Dem echten Minister seid Ihr nie begegnet.»
 
 **`@Transactional`** macht aus allen Datenbankzugriffen einer Methode eine einzige Transaktion. Am Ende wird alles übernommen, oder alles wird zurückgerollt, sobald eine Exception aus der Methode nach aussen dringt. Auf der Klasse gilt die Annotation für alle ihre öffentlichen Methoden.
 
-Im Interview wird vor allem gefragt, wie das funktioniert. Injiziert wird nämlich gar nicht der `WordService` selbst, sondern ein **Proxy**, ein generierter Stellvertreter, der den echten Service umhüllt: Transaktion starten, echte Methode aufrufen, Commit oder Rollback. Das hat Folgen:
+Im Interview wird vor allem gefragt, wer hinter der Maske steckt. Injiziert wird nämlich gar nicht der `WordService` selbst, sondern ein **Proxy**, ein generierter Doppelgänger, der den echten Service umhüllt: Transaktion starten, echte Methode aufrufen, Commit oder Rollback. Das hat Folgen:
 
-- Ruft **eine Methode der Klasse eine andere Methode derselben Klasse** auf, geht der Aufruf direkt ans echte Objekt, am Stellvertreter vorbei. Das `@Transactional` der zweiten Methode wird ignoriert.
+- Ruft **eine Methode der Klasse eine andere Methode derselben Klasse** auf, geht der Aufruf direkt ans echte Objekt, am Doppelgänger vorbei. Das `@Transactional` der zweiten Methode wird ignoriert. Wer mit sich selbst spricht, braucht keinen Boten.
 - Es funktioniert nur bei Spring-Beans und nur bei Methoden, die der Proxy überschreiben kann, also nie bei `private`. Mit `public` funktioniert es immer. (In älteren Texten steht «nur `public`». Seit Spring 6 gehen bei Klassen-Proxies auch `protected` und package-private.)
 - Zurückgerollt wird standardmässig bei Unchecked Exceptions (`RuntimeException`) und `Error`, **nicht** bei Checked Exceptions.
 - `readOnly = true` teilt Hibernate und der Datenbank mit, dass nichts geschrieben wird, und erspart ihnen damit Arbeit. Hier ist es der Standard für die ganze Klasse, schreibende Methoden überschreiben ihn mit `@Transactional`.
@@ -83,7 +101,7 @@ WordController ──► │ Transaktion starten          │
                                                      das eigene @Transactional bleibt wirkungslos
 ```
 
-Während einer Transaktion merkt sich Hibernate jede geladene Entity im **Persistence Context**, einem Cache verwalteter Objekte. Ändert sich ein Feld einer solchen Entity, bemerkt Hibernate das beim Commit und schreibt das `UPDATE` von selbst, ganz ohne `save`. Das nennt sich **Dirty Checking**.
+Der Archivar hat noch ein Talent: Ihm entgeht nichts. Während einer Transaktion merkt sich Hibernate jede geladene Entity im **Persistence Context**, einem Cache verwalteter Objekte. Ändert sich ein Feld einer solchen Entity, bemerkt Hibernate das beim Commit und schreibt das `UPDATE` von selbst, ganz ohne `save`. Das nennt sich **Dirty Checking**.
 
 Ein gedachtes Beispiel (die `Word`-Entity dieser App hat keine Setter):
 
@@ -94,7 +112,9 @@ word.setMeaning("green tea")       ──►  noch nichts       Word 7 weicht vo
 die Methode endet: Commit          ──►  UPDATE word ...   Dirty Checking hat es bemerkt
 ```
 
-### Kernkonzept: Lazy Loading und das N+1-Problem
+### Kernkonzept: Lazy Loading und der Bote, der N-mal ritt
+
+Ein Bote bricht im Hof zusammen, sein Pferd zittert. «Hundert Schriftrollen», keucht er. «Der Kanzler liess mich jede einzeln holen.»
 
 Beziehungen (`@OneToMany`, `@ManyToOne`) können **lazy** sein. Die zugehörigen Zeilen werden dann erst beim ersten Zugriff geladen, mit einer zusätzlichen Abfrage. Das klingt sparsam, führt aber geradewegs zum bekanntesten Performance-Problem von JPA:
 
@@ -105,7 +125,7 @@ for (Dialogue d : dialogues) {
 }
 ```
 
-Das gleicht einem Einkauf, bei dem für jede der zehn Zutaten einzeln in den Laden gefahren wird: 1 + N Abfragen, wo eine genügt hätte. Drei Lösungen bieten sich an: ein `join fetch` in einer `@Query`, ein `@EntityGraph` an der Repository-Methode oder eine Abfrage, die genau das benötigte DTO liefert.
+Ein Ritt für die Liste und danach für jede Rolle ein weiterer: 1 + N Abfragen, wo eine genügt hätte. Drei Lösungen retten das Pferd: ein `join fetch` in einer `@Query`, ein `@EntityGraph` an der Repository-Methode oder eine Abfrage, die genau das benötigte DTO liefert.
 
 ```
 findAll()          SELECT * FROM dialogue                          1 Abfrage
@@ -117,9 +137,9 @@ dN.getLines()      SELECT * FROM line WHERE dialogue_id = N   ┘
 mit join fetch     SELECT ... FROM dialogue d JOIN line l ...      insgesamt 1 Abfrage
 ```
 
-`spring.jpa.open-in-view=false` sorgt dafür, dass die Datenbank-Session geschlossen ist, sobald die Service-Methode endet. Lazy Loading kann dann nicht mehr unbemerkt stattfinden, während der Controller das JSON schreibt. Stattdessen gibt es eine `LazyInitializationException`. Das ist lästig, aber heilsam: Alles Nötige muss bereits im Service geladen werden.
+`spring.jpa.open-in-view=false` schliesst das Archiv ab, genauer die Datenbank-Session, sobald die Service-Methode endet. Lazy Loading kann dann nicht mehr unbemerkt stattfinden, während der Controller das JSON schreibt. Stattdessen gibt es eine `LazyInitializationException`. Das ist lästig, aber heilsam: Alles Nötige muss bereits im Service geladen werden.
 
-### Kernkonzept: Konfiguration und Profile
+### Kernkonzept: Konfiguration und Profile, wessen Befehl gilt?
 
 - Ein **Profil** ist eine benannte Gruppe von Einstellungen. `application-dev.properties` wird zusätzlich zu `application.properties` geladen, wenn das Profil `dev` aktiv ist (`--spring.profiles.active=dev`). So läuft lokal H2 und in Produktion PostgreSQL, ohne Änderung am Code.
 - Für mehrere zusammengehörige Einstellungen ist ein Record mit **`@ConfigurationProperties`** übersichtlicher als viele `@Value`-Felder: Er bündelt alle Keys unter einem Präfix in einem typisierten Objekt.
@@ -136,6 +156,8 @@ application.properties              gemeinsame Standardwerte
 
 ### Schritte
 
+Die Regale sind leer, die Tinte ist angerührt. Zeit für den Umzug.
+
 1. In `build.gradle` diese Dependencies eintragen:
 
    ```groovy
@@ -151,7 +173,7 @@ application.properties              gemeinsame Standardwerte
    }
    ```
 
-   H2 ist eine In-Memory-Datenbank. Es ist keine Installation nötig, und bei jedem Neustart beginnt sie wieder von vorn, mit dem Stand aus den Migrationen. Zum Lernen ist das ideal. Dauerhaft gespeichert wird später mit PostgreSQL, ohne dass sich dieser Code ändert.
+   H2 ist eine In-Memory-Datenbank. Es ist keine Installation nötig, und bei jedem Neustart beginnt sie wieder von vorn, mit dem Stand aus den Migrationen. Wer in der Chronik steht, kehrt also jeden Morgen zurück. Wer erst später dazukam, wird weiterhin vergessen. Ganz gebrochen ist der Fluch erst mit PostgreSQL, ohne dass sich dieser Code ändert.
 
 2. `application.properties` ergänzen:
 
@@ -172,7 +194,7 @@ application.properties              gemeinsame Standardwerte
    );
    ```
 
-   Dazu `V2__seed_words.sql` mit den ersten zehn Wörtern:
+   Dazu `V2__seed_words.sql` mit den ersten zehn Wörtern. Der Chronist schreibt 茶 als Letzte ein. Im alten Register war sie die Nummer 2, im neuen Archiv trägt sie die **Nummer 10**. Meister Flyway bemerkt es wohl und sagt nichts:
 
    ```sql
    INSERT INTO word (hanzi, pinyin, meaning) VALUES
@@ -269,7 +291,7 @@ application.properties              gemeinsame Standardwerte
    }
    ```
 
-7. `WordService` durch die Datenbankversion ersetzen. **Der Controller bleibt unverändert.** Hier zahlen sich die Schichten aus Kapitel 2 aus.
+7. `WordService` durch die Datenbankversion ersetzen. **Der Controller bleibt unverändert.** Hier zahlt sich die strenge Rangordnung aus Folge 2 aus.
 
    ```java
    package io.mugen.huayuan.word;
@@ -324,11 +346,15 @@ application.properties              gemeinsame Standardwerte
 
 ### Check
 
+Chun lässt den Palast schliessen und wieder öffnen. Alle warten.
+
 ```bash
 ./gradlew bootRun     # im Log führt Flyway V1 und V2 aus
 curl localhost:8080/api/words              # 10 Wörter
 curl "localhost:8080/api/words?q=china"    # 中国
 ```
+
+Zehn Namen, und alle sind noch da. Cha liest ihren eigenen, einmal, zweimal, und presst die Hand vor den Mund. Nur einer fehlt: 水 stand nie in der Chronik.
 
 ### Quiz 4
 
@@ -342,4 +368,4 @@ curl "localhost:8080/api/words?q=china"    # 中国
 
 ---
 
-**Nächste Folge:** Es läuft alles, heisst es. Im Interview zählt aber der Nachweis. Den liefert [Kapitel 5](05-testing-the-backend.md).
+**Vorschau:** «Ein schöner Palast», sagt Kanzler Wu vor versammeltem Hof. «Aber wer beweist, dass er hält?» Stille. Dann tritt Lin Yu vor. «Prüft uns.» Weiter mit [Folge 5: Das Backend testen](05-testing-the-backend.md).

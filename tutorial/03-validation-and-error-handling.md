@@ -1,10 +1,18 @@
 ## Kapitel 3: Validierung und Fehlerbehandlung
 
-**Was bisher geschah:** Die API verwaltet Wörter. Wer aber nach einem Wort fragt, das es nicht gibt, erhält einen `500`. Der Service hat eine `WordNotFoundException` geworfen, niemand hat sie gefangen, und Spring hielt das für einen Absturz.
+*Folge 3: Die falsche Cha*
 
-**In dieser Folge:** Ein Türsteher und ein Auffangnetz. Der eine lässt ungültige Daten gar nicht erst herein, das andere macht aus jedem Fehler eine anständige Antwort.
+**Was bisher geschah:** Cha hat einen Platz im Register, Shui wurde verbannt. Dann fragte jemand nach der Nummer 99. Der Service warf eine `WordNotFoundException`, niemand fing sie, und Spring hielt das für einen Absturz: `500`.
 
-### Kernkonzept: Der Türsteher, deklarative Validierung
+Zwei Frauen stehen im Thronsaal. Das gleiche Gesicht, der gleiche Ärmel, das gleiche Zeichen.
+
+«Ich bin Cha», sagt die eine.
+
+«Ich bin Cha», sagt die andere und lächelt zu Kanzler Wu hinüber.
+
+**In dieser Folge:** Der Palast erhält eine Wache, die ungültige Papiere abweist, und eine Richterin, die jeden Fehler in ein ordentliches Urteil verwandelt. Am Ende steht fest, welche Cha gehen muss.
+
+### Kernkonzept: Die Torwache, deklarative Validierung
 
 Mit **Bean Validation** (der API `jakarta.validation`) stehen die Regeln direkt bei den Daten, wie ein zod-Schema aus Annotationen:
 
@@ -12,7 +20,7 @@ Mit **Bean Validation** (der API `jakarta.validation`) stehen die Regeln direkt 
 public record CreateWordRequest(@NotBlank @Size(max = 20) String hanzi, ...) {}
 ```
 
-Für sich allein bewirken diese Annotationen nichts. Sie sind die Hausordnung, nicht der Türsteher. Der tritt seinen Dienst erst an, wenn **`@Valid`** vor dem `@RequestBody`-Parameter steht. Dann prüft Spring das Objekt, *bevor* die Methode aufgerufen wird. Ist eine Regel verletzt, wirft Spring eine `MethodArgumentNotValidException`, und daraus wird ein `400 Bad Request`. Der Controller darf sich also darauf verlassen, dass die Eingabe gültig ist.
+An der Mauer hängen nun Vorschriften. Für sich allein bewirken sie nichts, denn eine Vorschrift hält niemanden auf. Die Wache tritt ihren Dienst erst an, wenn **`@Valid`** vor dem `@RequestBody`-Parameter steht. Dann prüft Spring das Objekt, *bevor* die Methode aufgerufen wird. Ist eine Regel verletzt, wirft Spring eine `MethodArgumentNotValidException`, und daraus wird ein `400 Bad Request`. Der Controller darf sich also darauf verlassen, dass die Eingabe gültig ist.
 
 ```
 POST /api/words   {"hanzi": ""}
@@ -28,14 +36,16 @@ WordController.create(request)   darf sich auf gültige Daten verlassen
 
 Die üblichen Regeln: `@NotNull`, `@NotBlank` (nicht null und nicht nur Leerzeichen), `@Size(min, max)`, `@Min`/`@Max`, `@Email`, `@Pattern(regexp = ...)`.
 
-### Kernkonzept: Das Auffangnetz, zentrale Fehlerbehandlung
+### Kernkonzept: Die Richterin, zentrale Fehlerbehandlung
 
-Statt eines try/catch in jeder Controller-Methode gibt es eine zentrale Stelle für Exceptions, vergleichbar mit einer Error-Middleware in Express (`app.use((err, req, res, next) => ...)`):
+«Schuld ist immer der, bei dem es passiert», sagt Wu und zeigt auf den zitternden Controller. Chun schüttelt den Kopf. «Nein. Von heute an gibt es ein Gericht.»
+
+Statt eines try/catch in jeder Controller-Methode urteilt eine einzige Stelle über alle Exceptions, vergleichbar mit einer Error-Middleware in Express (`app.use((err, req, res, next) => ...)`):
 
 - Eine Klasse mit **`@RestControllerAdvice`** gilt für alle Controller.
 - Jede Methode darin mit **`@ExceptionHandler(SomeException.class)`** fängt diesen Exception-Typ, egal aus welchem Controller, und liefert die passende Response.
 
-Der Service wirft also einfach eine `WordNotFoundException`, wenn ein Wort fehlt. Von HTTP weiss er nichts. Dass daraus ein `404` wird, entscheidet die Advice-Klasse.
+Der Service wirft also einfach eine `WordNotFoundException`, wenn ein Wort fehlt. Von HTTP weiss er nichts. Er meldet die Tat, das Urteil `404` fällt die Advice-Klasse.
 
 ```
 WordService.findById(99)   throw new WordNotFoundException(99)    weiss nichts von HTTP
@@ -61,6 +71,8 @@ Der Response Body ist ein **`ProblemDetail`** (RFC 9457). Das ist das Standardfo
 
 ### Schritte
 
+Bis zum Sonnenuntergang muss das Gericht stehen.
+
 1. In `backend/build.gradle` den Starter ergänzen und Gradle in der IDE neu laden:
 
    ```groovy
@@ -82,13 +94,13 @@ Der Response Body ist ein **`ProblemDetail`** (RFC 9457). Das ist das Standardfo
    }
    ```
 
-3. Der Türsteher tritt seinen Dienst an. In `WordController.create` kommt `@Valid` dazu (aus `jakarta.validation.Valid`):
+3. Die Wache tritt ihren Dienst an. In `WordController.create` kommt `@Valid` dazu (aus `jakarta.validation.Valid`):
 
    ```java
    public ResponseEntity<WordResponse> create(@Valid @RequestBody CreateWordRequest request) {
    ```
 
-4. `word/DuplicateWordException.java` anlegen:
+4. `word/DuplicateWordException.java` anlegen. Es ist die Anklage gegen jede Doppelgängerin:
 
    ```java
    package io.mugen.huayuan.word;
@@ -110,7 +122,7 @@ Der Response Body ist ein **`ProblemDetail`** (RFC 9457). Das ist das Standardfo
    }
    ```
 
-5. Das Auffangnetz spannen: `common/ApiExceptionHandler.java`, in einem neuen Package `common`:
+5. Die Richterin nimmt Platz: `common/ApiExceptionHandler.java`, in einem neuen Package `common`:
 
    ```java
    package io.mugen.huayuan.common;
@@ -163,6 +175,8 @@ Der Response Body ist ein **`ProblemDetail`** (RFC 9457). Das ist das Standardfo
 
 ### Check
 
+Drei Fälle werden aufgerufen: eine Bewohnerin, die es nicht gibt, ein Gast ohne Namen und die zweite Cha.
+
 ```bash
 curl -i localhost:8080/api/words/99                                   # 404 application/problem+json
 curl -X POST localhost:8080/api/words -H 'Content-Type: application/json' \
@@ -171,7 +185,7 @@ curl -i -X POST localhost:8080/api/words -H 'Content-Type: application/json' \
      -d '{"hanzi":"茶","pinyin":"chá","meaning":"tea"}'                # 409
 ```
 
-Der letzte Aufruf ist der schönste: 茶 gibt es schon, und die API weist nun darauf hin, statt es stillschweigend doppelt zu speichern.
+Beim dritten Urteil geht ein Raunen durch den Saal. `409 Conflict`. «Word 茶 already exists.» Die falsche Cha wird bleich, ihre Maske fällt, und darunter kommt nichts zum Vorschein. Kanzler Wu verlässt den Saal, ohne sich umzudrehen.
 
 ### Quiz 3
 
@@ -184,4 +198,4 @@ Der letzte Aufruf ist der schönste: 茶 gibt es schon, und die API weist nun da
 
 ---
 
-**Nächste Folge:** Ein Wort anlegen, den Server neu starten, das Wort suchen: Es ist weg. Die API ist vergesslich, und in [Kapitel 4](04-persistence-with-jpa-and-flyway.md) erhält sie deshalb eine Datenbank.
+**Vorschau:** Am nächsten Morgen startet der Palast neu, und niemand erkennt die neuen Bewohner wieder. Alle, die gestern eingetragen wurden, sind vergessen. «Ein Fluch», flüstern die Diener. «Nein», sagt Lin Yu. «Arbeitsspeicher.» Weiter mit [Folge 4: Persistenz mit JPA und Flyway](04-persistence-with-jpa-and-flyway.md).

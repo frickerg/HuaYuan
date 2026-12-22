@@ -1,12 +1,20 @@
 ## Kapitel 7: Services, Dependency Injection und HTTP
 
-**Was bisher geschah:** Die App besteht aus zwei Hälften. Die eine kennt zehn Wörter, die andere kann sich sehen lassen.
+*Folge 7: Briefe über den Fluss*
 
-**In dieser Folge:** Die Hälften werden verbunden. Dafür braucht es einen Boten (den Service), einen Umgang mit Dingen, die Zeit brauchen (Observables), und einen Umweg, gegen den der Browser nichts einzuwenden hat (den Dev-Proxy).
+**Was bisher geschah:** Zwei Paläste, ein Fluss. Im einen leben zehn Wörter, im anderen hängen zwei gemalte Bilder. Prinz An hat einen Brief geschrieben und wartet auf Antwort.
+
+«Keine Antwort?», fragt Lin Yu.
+
+«Sie verachtet mich.»
+
+Lin Yu hebt den Brief vom Schreibtisch, versiegelt, adressiert, verstaubt. «Hoheit. Ihr habt nie `subscribe` aufgerufen.»
+
+**In dieser Folge:** Die beiden Paläste finden zueinander. Dafür braucht es einen Boten (den Service), Briefe, die erst auf Verlangen reisen (Observables), und einen geheimen Weg über den Fluss (den Dev-Proxy).
 
 ### Kernkonzept: Dependency Injection, diesmal in Angular
 
-Das Prinzip ist aus Kapitel 1 bekannt, und Angular hat seine eigene Version davon: Eine Klasse meldet an, was sie braucht, und das Framework liefert eine gemeinsame Instanz.
+Auch der Spiegelpalast hat eine Hofmeisterei, und sie arbeitet nach Chuns Prinzip aus Folge 1: Eine Klasse meldet an, was sie braucht, und das Framework liefert eine gemeinsame Instanz.
 
 - **Ein Service** ist eine normale Klasse mit `@Injectable({ providedIn: 'root' })`. `root` bedeutet eine Instanz für die ganze App, ein Singleton wie eine Spring-Bean. Sie entsteht, sobald sie zum ersten Mal verlangt wird.
 - **`inject(WordService)`** verlangt diese Instanz. Es ersetzt die Konstruktorparameter und funktioniert nur, während Angular das Objekt erzeugt, also in einem Feld-Initializer oder im Konstruktor. In einer später aufgerufenen Methode ist es zu spät.
@@ -26,9 +34,9 @@ In React entspräche das einem Context mit Provider ganz oben in der App. Nur mu
 
 **Warum überhaupt Services?** Eine Component soll anzeigen und auf Eingaben reagieren. Daten holen, gemeinsamen State halten und Logik ausführen ist Aufgabe eines Service. So lässt sich der Code wiederverwenden und einzeln testen. Es ist dieselbe Arbeitsteilung wie zwischen Controller und Service in Spring.
 
-### Kernkonzept: Observables
+### Kernkonzept: Observables, die Briefe, die niemand abschickt
 
-`HttpClient` gibt keine Promises zurück, sondern **Observables** aus der Library RxJS. Es gibt drei Unterschiede:
+In React schrieb Lin Yu Promises. `HttpClient` verschickt stattdessen **Observables** aus der Library RxJS. Es gibt drei Unterschiede:
 
 | Promise | Observable |
 |---------|-----------|
@@ -36,9 +44,9 @@ In React entspräche das einem Context mit Provider ganz oben in der App. Nur mu
 | ein Wert | keiner, einer oder **viele Werte** im Lauf der Zeit |
 | nicht abbrechbar | **abbrechbar**: Unsubscribe bricht den HTTP-Request ab |
 
-Ein Promise ist eine Pizza, die schon unterwegs ist. Ein Observable ist die Speisekarte: Bestellt wird erst mit `.subscribe(words => ...)`, und jede Bestellung löst eine neue Lieferung aus.
+Ein Promise ist ein Reiter, der schon unterwegs ist. Ein Observable ist ein versiegelter Brief auf dem Schreibtisch: Er reist erst mit `.subscribe(words => ...)`, und jedes weitere `subscribe` schickt einen neuen Reiter los.
 
-`wordService.getAll()` allein schickt also **gar nichts** los. Wenn in einer Angular-App ein Request partout nicht ankommt, fehlt meistens das `subscribe`.
+`wordService.getAll()` allein schickt also **gar nichts** los. An diesem Missverständnis sind schon grosse Lieben gescheitert. Wenn in einer Angular-App ein Request partout nicht ankommt, fehlt meistens das `subscribe`.
 
 HTTP-Observables liefern einen Wert und sind abgeschlossen, danach ist nichts mehr aufzuräumen. Langlebige, etwa ein Timer oder die Wertänderungen eines Formulars, müssen abbestellt werden. Sonst entsteht ein Memory Leak, wie bei einem `useEffect` ohne Cleanup-Funktion.
 
@@ -57,19 +65,19 @@ Observable   words$ = http.get(url)   noch nichts gesendet
 - **Signals** sind für **State, den das Template anzeigt**.
 - `toSignal()` und `toObservable()` aus `@angular/core/rxjs-interop` wandeln das eine ins andere um.
 
-### Kernkonzept: RxJS-Operatoren fürs Interview
+### Kernkonzept: Die vier Boten von RxJS
 
 **Operatoren** formen einen Stream in `.pipe(...)` um, wie Array-Methoden für Werte, die nach und nach eintreffen. Zuerst die einfachen:
 
 - `map`, `filter`, `tap` (Nebenwirkung, Wert bleibt gleich), `catchError`.
 - `debounceTime(300)` wartet, bis 300 ms lang nichts Neues kam. `distinctUntilChanged()` überspringt Wiederholungen.
 
-Dann die vier «Flattening»-Operatoren, nach denen in Interviews besonders gern gefragt wird. Alle vier starten für jeden Wert ein neues Observable, etwa einen HTTP-Request. Sie unterscheiden sich nur darin, was passiert, wenn der nächste Wert eintrifft, *während der vorige Request noch läuft*. Man denke an vier Kellner, bei denen ein Gast mehrmals nachbestellt:
+Dann treten die vier «Flattening»-Operatoren vor, nach denen in Interviews besonders gern gefragt wird. Alle vier starten für jeden Wert ein neues Observable, etwa einen HTTP-Request. Sie unterscheiden sich nur darin, was passiert, wenn der nächste Wert eintrifft, *während der vorige Request noch läuft*. Vier Boten also, und ein ungeduldiger Prinz, der einen Brief nach dem anderen schreibt:
 
-- `switchMap` **bricht** die alte Bestellung **ab** und nimmt die neue auf. Geeignet für die Suche während des Tippens.
-- `mergeMap` bearbeitet alle **parallel**. Geeignet, wenn die Reihenfolge keine Rolle spielt.
-- `concatMap` stellt sie **in die Warteschlange** und arbeitet eine nach der anderen ab. Geeignet, wenn die Reihenfolge zählt.
-- `exhaustMap` **überhört** alles Weitere, bis die laufende Bestellung erledigt ist. Geeignet für den Submit-Button, auf den ungeduldig mehrfach geklickt wird.
+- `switchMap`, der **Wankelmütige**, bricht den alten Ritt ab und bringt nur den neuesten Brief. Geeignet für die Suche während des Tippens.
+- `mergeMap`, der **Tollkühne**, schickt für jeden Brief sofort einen Reiter, alle **parallel**. Geeignet, wenn die Reihenfolge keine Rolle spielt.
+- `concatMap`, der **Pflichtbewusste**, stellt die Briefe **in die Warteschlange** und bringt einen nach dem anderen. Geeignet, wenn die Reihenfolge zählt.
+- `exhaustMap`, der **Sture**, **ignoriert** jeden weiteren Brief, bis er zurück ist. Geeignet für den Submit-Button, auf den ungeduldig mehrfach geklickt wird.
 
 Dieselben drei Werte, jeder startet einen Request, der 6 Zeiteinheiten dauert:
 
@@ -94,9 +102,9 @@ exhaustMap   a─────A
                      c─────C
 ```
 
-### Kernkonzept: Interceptors
+### Kernkonzept: Interceptors, die Lauscher am Weg
 
-Ein **Interceptor** ist eine Funktion, durch die jeder HTTP-Request läuft, auf dem Hinweg und auf dem Rückweg. Vergleichbar mit Express-Middleware oder einem axios-Interceptor. Typische Aufgaben: einen Auth-Header anhängen, loggen, Fehler an einer Stelle behandeln.
+Kein Brief verlässt den Palast ungelesen. Ein **Interceptor** ist eine Funktion, durch die jeder HTTP-Request läuft, auf dem Hinweg und auf dem Rückweg. Vergleichbar mit Express-Middleware oder einem axios-Interceptor. Typische Aufgaben: einen Auth-Header anhängen, loggen, Fehler an einer Stelle behandeln.
 
 ```
 Request:   WordService ──► HttpClient ──► errorInterceptor ──► Netzwerk ──► Spring
@@ -104,11 +112,13 @@ Response:  WordService ◄── HttpClient ◄── errorInterceptor ◄──
                                           (sieht jeden Request und jede Response)
 ```
 
-### Kernkonzept: Der Dev-Proxy, oder der Einspruch des Browsers
+### Kernkonzept: Der Dev-Proxy, oder die verbotene Verbindung
 
-Die Seite kommt von `localhost:4200`, die API läuft auf `localhost:8080`. Für den Browser sind das zwei verschiedene *Origins*, denn auch der Port zählt. Antworten einer fremden Origin darf eine Seite nicht lesen. Das ist die **Same-Origin Policy**.
+Endlich reitet der Bote los und wird am Ufer aufgehalten. «Woher?», fragt der Browser. «Von `:4200`.» «Wohin?» «Nach `:8080`.» Der Browser senkt die Lanze. «Zwei verschiedene Häuser. Diese Verbindung ist verboten.»
 
-Um das zu erlauben, müsste der Server **CORS**-Header mitschicken. Einfacher ist ein kleiner Umweg: Der Angular Dev-Server **leitet** `/api/*` an Spring **weiter**, wie `server.proxy` in Vite. Der Browser spricht nur noch mit `:4200`, und das Problem entsteht gar nicht erst. In Produktion wird meist beides von derselben Origin ausgeliefert, dann ist CORS auch dort nicht nötig.
+Das Gesetz heisst **Same-Origin Policy**. Die Seite kommt von `localhost:4200`, die API läuft auf `localhost:8080`. Für den Browser sind das zwei verschiedene *Origins*, denn auch der Port zählt. Antworten einer fremden Origin darf eine Seite nicht lesen.
+
+Der Frühlingspalast könnte die Verbindung öffentlich erlauben, mit **CORS**-Headern. Einfacher ist ein verschwiegener Vermittler: Der Angular Dev-Server **leitet** `/api/*` an Spring **weiter**, wie `server.proxy` in Vite. Der Browser spricht nur noch mit `:4200`, und das Problem entsteht gar nicht erst. In Produktion wird meist beides von derselben Origin ausgeliefert, dann ist CORS auch dort nicht nötig.
 
 ```
 ohne Proxy: zwei Origins, der Browser blockiert die Antwort, solange Spring keine CORS-Header schickt
@@ -121,7 +131,9 @@ mit Dev-Proxy: der Browser redet immer nur mit :4200
 
 ### Schritte
 
-1. `frontend/proxy.conf.json` anlegen:
+Mitternacht am Fluss. Ein Boot ohne Laterne legt an.
+
+1. Den Vermittler einweihen und `frontend/proxy.conf.json` anlegen:
 
    ```json
    {
@@ -142,7 +154,7 @@ mit Dev-Proxy: der Browser redet immer nur mit :4200
      },
    ```
 
-2. `src/app/core/error.interceptor.ts` anlegen:
+2. Den Lauscher postieren und `src/app/core/error.interceptor.ts` anlegen:
 
    ```ts
    import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
@@ -265,7 +277,7 @@ Backend und Frontend starten. `npm start` braucht einen Neustart, sonst ist der 
 - «Delete» löscht ein Wort wirklich aus der Datenbank. (Beim nächsten Neustart des Backends ist es wieder da, weil H2 von vorn beginnt.)
 - Im Network-Tab des Browsers gehen die Requests an `localhost:4200/api/...`.
 
-Ein einziger Klick durchläuft jetzt Component, Service, Interceptor, Proxy, Controller, Service, Repository und Datenbank. Die beiden Hälften sind eine App geworden.
+Die gemalten Bilder verblassen. An ihrer Stelle erscheinen zehn echte Wörter, zuletzt 茶. Ein einziger Klick durchläuft jetzt Component, Service, Interceptor, Proxy, Controller, Service, Repository und Datenbank. «Sie hat geantwortet», sagt der Prinz und setzt sich vorsichtshalber hin.
 
 ### Quiz 7
 
@@ -279,4 +291,4 @@ Ein einziger Klick durchläuft jetzt Component, Service, Interceptor, Proxy, Con
 
 ---
 
-**Nächste Folge:** Die App kann schon viel, aber alles auf einer einzigen Seite. Ein Link direkt zu 茶 ist nicht möglich. In [Kapitel 8](08-routing.md) erhält jedes Wort seine eigene Adresse.
+**Vorschau:** Prinz An möchte Cha besuchen, doch er weiss nicht, wo sie wohnt. Alle zehn Wörter leben in einem einzigen Saal, keines hat eine Adresse. Da schiebt jemand einen Zettel unter der Tür durch. Darauf steht nur: `/words/10`. Weiter mit [Folge 8: Routing](08-routing.md).

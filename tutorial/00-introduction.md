@@ -1,21 +1,43 @@
-# Spring Boot + Angular: das Tutorial
+# Der Garten der Worte: ein Drama in dreizehn Folgen
 
-Am Ende dieses Tutorials steht eine kleine Vokabel-App: hinten eine REST API für chinesische Wörter, vorne eine Angular-Oberfläche zum Auflisten, Suchen, Ansehen, Hinzufügen und Löschen. Unterwegs werden die Kernkonzepte von Spring Boot und modernem Angular aufgefrischt. Vorausgesetzt sind Kenntnisse in TypeScript und React. Wo ein Vergleich hilft, wird er gezogen.
+*Ein Tutorial für Spring Boot und Angular*
 
-Erzählt wird das Ganze wie eine Serie. In jeder Folge stösst die App auf ein neues Problem, das passende Konzept wird vorgestellt, und danach wird gebaut. Fast durch die ganze Staffel zieht sich eine Nebenfigur: das Wort 茶 (chá, Tee).
+Regen fällt auf die Dächer des Palastes HuaYuan. Im Archiv brennt noch Licht. Eine Hand streicht über ein Register, findet die Zeile Nummer 2 und hält inne. Dort steht nur ein einziges Zeichen: 茶.
 
-In den ersten zehn Kapiteln entsteht die App. Kapitel 11 widmet sich der Vorbereitung auf das Interview. Zwei Bonusfolgen ergänzen eine Component Library und End-to-End-Tests. Das Ergebnis bildet das Fundament für HuaYuan (话园), eine Spaced-Repetition-App für Chinesisch (siehe [TODO.md](../TODO.md)).
+«Dieses Mädchen», sagt der Kanzler leise, «hat es nie gegeben.»
 
-## So funktioniert das Tutorial
+Dann erlischt die Lampe.
+
+## Worum es geht
+
+Hinter der Palastgeschichte steckt ein vollständiges Tutorial. Am Ende steht eine kleine Vokabel-App: hinten eine REST API für chinesische Wörter, vorne eine Angular-Oberfläche zum Auflisten, Suchen, Ansehen, Hinzufügen und Löschen. Unterwegs werden die Kernkonzepte von Spring Boot und modernem Angular aufgefrischt. Vorausgesetzt sind Kenntnisse in TypeScript und React.
+
+Jedes Kapitel ist eine Folge. In den ersten zehn entsteht die App, die elfte führt zur grossen Audienz, dem Interview. Die letzten beiden bringen eine Component Library, End-to-End-Tests und die Antwort auf die Frage, was mit 茶 geschieht. Das Ergebnis bildet das Fundament für HuaYuan (话园), eine Spaced-Repetition-App für Chinesisch (siehe [TODO.md](../TODO.md)).
+
+## Die Figuren
+
+| Figur | Im Palast | In der Technik |
+|---|---|---|
+| **Lin Yu** (林语) | Handwerkerin aus dem fernen Land React, die eines Morgens in einem fremden Palast erwacht | Ihre Erinnerungen sind die Vergleiche mit React und TypeScript |
+| **Cha** (茶) | ein Mädchen ohne Vergangenheit, das eines Nachts am Tor steht | das Wort «Tee» in der Datenbank |
+| **Shui** (水) | der Verbannte, den Cha nicht vergessen kann | das Wort «Wasser» |
+| **Oberhofmeisterin Chun** (春) | Herrin des Frühlingspalastes. Sie ernennt jeden Diener selbst | Spring und sein Container |
+| **Prinz An** (安) | Herr des Spiegelpalastes am anderen Ufer | Angular |
+| **Meister Flyway** | der unbestechliche Chronist | die Datenbankmigrationen |
+| **Kanzler Wu** (无, «nichts») | ein leiser Mann mit grossem Einfluss | `null` und alles, was daraus folgt |
+
+## Die Regeln des Hauses
 
 1. **Eine Folge nach der anderen.** Den Code am besten selbst abtippen statt kopieren, so bleibt er im Gedächtnis.
 2. **Am Ende den Check ausführen.** Er zeigt, ob wirklich alles läuft.
 3. **Das Quiz beantworten**, laut oder schriftlich, und die Antworten danach mit Claude besprechen. Die Fragen haben Interview-Niveau. Wer eine Antwort in zwei Sätzen erklären kann, hat den Stoff verstanden.
 4. **Den Fortschritt festhalten**, in [PROGRESS.md](PROGRESS.md).
 
-**Wenn der Kopf voll ist:** Jeder Abschnitt mit eigener Überschrift eignet sich als Pausenpunkt. Der kurze Rückblick am Anfang jeder Folge erleichtert den Wiedereinstieg. Und wem die Theorie zu lang wird, der kann mit den Schritten beginnen und den Rest später nachlesen.
+**Wenn der Kopf voll ist:** Jeder Abschnitt mit eigener Überschrift eignet sich als Pausenpunkt. Der Rückblick am Anfang jeder Folge erleichtert den Wiedereinstieg. Wem die Theorie zu lang wird, der kann mit den Schritten beginnen und den Rest später nachlesen.
 
-## Befehle für jeden Tag
+**Drama und Technik auseinanderhalten:** Die Szenen liefern die Bilder, die Erklärungen darunter gelten wörtlich. Im Interview zählt der Fachbegriff, nicht der Palasttratsch.
+
+## Die täglichen Beschwörungsformeln
 
 ```bash
 cd backend  && ./gradlew bootRun    # API auf http://localhost:8080
@@ -42,9 +64,9 @@ cd frontend && npm test
 | Bonusfolgen | [12. Eine Component Library mit DevExtreme](12-a-component-library-with-devextreme.md) | Wrapper Components, `CustomStore`, `ControlValueAccessor` |
 | | [13. End-to-End-Tests mit Playwright](13-end-to-end-testing-with-playwright.md) | E2E-Tests, Locators, Auto-Waiting, die API mocken (mit einem Test als eigener Aufgabe) |
 
-## Die Bühne
+## Zwei Paläste, ein Fluss
 
-Während der Entwicklung laufen zwei Programme nebeneinander:
+Zwei Paläste liegen sich an einem Fluss gegenüber. Im einen wird alles aufbewahrt, im anderen wird alles gezeigt. Während der Entwicklung sind es zwei Programme, die nebeneinander laufen:
 
 ```
 Browser ──► Angular Dev-Server (:4200) ──/api/*──► Spring-Boot-App (:8080) ──► Datenbank
@@ -53,11 +75,11 @@ Browser ──► Angular Dev-Server (:4200) ──/api/*──► Spring-Boot-A
 
 - **Angular** ist eine Single-Page-App, wie man sie von React kennt: Der Browser lädt das JavaScript einmal, danach zeichnet dieser Code jede Seite und ruft die API auf.
 - **Spring Boot** ist der Server, vergleichbar mit einer Express- oder NestJS-App, nur in Java: Er nimmt HTTP-Requests entgegen, führt den eigenen Code aus, spricht mit der Datenbank und antwortet mit JSON.
-- Die beiden verständigen sich ausschliesslich über HTTP und JSON. Keiner weiss, wie der andere gebaut ist.
+- Die beiden verständigen sich ausschliesslich über HTTP und JSON. Keiner weiss, wie der andere gebaut ist. Gesehen haben sie sich nie, sie kennen nur ihre Briefe.
 
-## Ein kleines Wörterbuch
+## Erinnerungen an ein früheres Leben
 
-Vieles ist aus der TypeScript-Welt bekannt und trägt hier nur einen anderen Namen:
+Vieles kommt Lin Yu seltsam vertraut vor. In ihrem früheren Leben trug es nur andere Namen:
 
 | Bekannt als | Heisst hier |
 |---------------|---------------|
@@ -74,4 +96,4 @@ Diese Paare sind Eselsbrücken, keine exakten Entsprechungen. Wo der Unterschied
 
 ---
 
-**Los geht's:** [Kapitel 1: Spring Boot und Dependency Injection](01-spring-boot-and-dependency-injection.md)
+**Der Vorhang hebt sich:** [Folge 1: Spring Boot und Dependency Injection](01-spring-boot-and-dependency-injection.md)

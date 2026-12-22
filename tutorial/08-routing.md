@@ -1,12 +1,20 @@
 ## Kapitel 8: Routing
 
-**Was bisher geschah:** Frontend und Backend arbeiten zusammen. Die ganze App ist aber eine einzige Seite, und der Zurück-Button führt aus ihr hinaus.
+*Folge 8: Die geheime Adresse*
+
+**Was bisher geschah:** Der Proxy trägt Briefe über den Fluss, die Paläste sind verbunden. Doch die ganze App ist ein einziger Saal, und der Zurück-Button führt aus ihr hinaus.
+
+`/words/10`. Lin Yu dreht den Zettel um. Die Handschrift ist alt und sehr ordentlich: Meister Flyway.
+
+«Zehn?», murmelt sie. «Cha war immer die Nummer zwei.»
+
+Sie verbrennt den Zettel über der Kerze. Wenn der Kanzler noch immer nach der falschen Nummer sucht, soll er weitersuchen.
 
 **In dieser Folge:** Jedes Wort erhält eine eigene URL. Ausserdem geht es darum, Seiten erst bei Bedarf zu laden und Daten ganz ohne `subscribe` zu holen.
 
-### Kernkonzept: Client-side Routing
+### Kernkonzept: Client-side Routing, der Palast mit den wandernden Wänden
 
-Wie bei React Router lädt der Browser genau eine Seite, `index.html`. Ab da liest der **Router** die URL und entscheidet, welche Component zu sehen ist, ohne den Server um eine neue Seite zu bitten:
+Im Spiegelpalast geht niemand von Saal zu Saal. Die Säle kommen. Wie bei React Router lädt der Browser genau eine Seite, `index.html`. Ab da liest der **Router** die URL und entscheidet, welche Component zu sehen ist, ohne den Server um eine neue Seite zu bitten:
 
 - **Routen** stehen in `app.routes.ts`, als Liste von Objekten mit `path` und Component. Das Gegenstück zu `createBrowserRouter([...])`.
 - **`<router-outlet />`** markiert die Stelle, an der die passende Component erscheint, wie `<Outlet />`.
@@ -25,7 +33,7 @@ URL: /words/7
 App-Template:   <nav>...</nav>   <router-outlet />  ◄── hier erscheint WordDetail, mit id = '7'
 ```
 
-**Lazy Loading:** Mit `loadComponent: () => import('./words/word-list')` landet der Code einer Seite in einer eigenen JavaScript-Datei, einem *Chunk*. Heruntergeladen wird er erst beim ersten Besuch dieser Seite. `React.lazy(() => import(...))` funktioniert genauso. Der erste Aufruf der App wird schneller, weil der Code nie besuchter Seiten gar nicht geladen wird.
+**Lazy Loading:** Warum tausend Säle beleuchten, wenn nur einer besucht wird? Mit `loadComponent: () => import('./words/word-list')` landet der Code einer Seite in einer eigenen JavaScript-Datei, einem *Chunk*. Heruntergeladen wird er erst beim ersten Besuch dieser Seite. `React.lazy(() => import(...))` funktioniert genauso. Der erste Aufruf der App wird schneller, weil der Code nie besuchter Seiten gar nicht geladen wird.
 
 ```
 erster Besuch der App    main.js            App, Router, Navigation
@@ -36,9 +44,9 @@ zurück zu /words         (schon da)         nichts wird geladen
 
 **Routenparameter als Inputs:** Mit `withComponentInputBinding()` in `app.config.ts` landet ein Parameter wie `:id` direkt im gleichnamigen Input. Früher musste dafür `ActivatedRoute` injiziert und dessen `paramMap` abonniert werden.
 
-### Kernkonzept: `httpResource`
+### Kernkonzept: `httpResource`, die drei Schicksale
 
-Beim Laden von Daten gibt es immer dieselben drei Zustände: Sie werden geladen, sie sind da, oder es ist ein Fehler aufgetreten. In Kapitel 7 zeigte die Liste nur den mittleren an. **`httpResource`** stellt alle drei als Signals bereit, ähnlich wie `useQuery` aus React Query oder SWR:
+Jeder Brief erleidet eines von drei Schicksalen: Er ist noch unterwegs, er ist angekommen, oder er ging verloren. In Folge 7 zeigte die Liste nur das mittlere an. **`httpResource`** stellt alle drei als Signals bereit, ähnlich wie `useQuery` aus React Query oder SWR:
 
 ```ts
 word = httpResource<Word>(() => `/api/words/${this.id()}`);
@@ -56,7 +64,7 @@ id() = 7 ──► isLoading() ──┬──► hasValue(), value() = Wort 7
 id() = 8 ──► Request für 7 abgebrochen, wieder isLoading(), dann Wort 8
 ```
 
-### Kernkonzept: Guards, kurz vorgestellt
+### Kernkonzept: Guards, die Wächter an den Türen
 
 **Guards** sind Funktionen, die der Router aufruft, bevor eine Route betreten oder verlassen wird. Sie verlangen zum Beispiel einen Login (`CanActivateFn`) oder warnen vor ungespeicherten Änderungen (`CanDeactivateFn`). Ein solcher Guard entsteht in Kapitel 9.
 
@@ -83,7 +91,7 @@ id() = 8 ──► Request für 7 abgebrochen, wieder isLoading(), dann Wort 8
    provideRouter(routes, withComponentInputBinding()),
    ```
 
-3. `src/app/words/word-detail.ts` anlegen. Im Template tauchen die drei Zustände wieder auf:
+3. `src/app/words/word-detail.ts` anlegen, die privaten Gemächer eines Wortes. Im Template tauchen die drei Schicksale wieder auf:
 
    ```ts
    import { httpResource } from '@angular/common/http';
@@ -163,12 +171,16 @@ id() = 8 ──► Request für 7 abgebrochen, wieder isLoading(), dann Wort 8
 
 ### Check
 
+Prinz An steht vor der Wortliste. Sein Finger schwebt über 茶. Dann klickt er.
+
 - Ein Klick auf 茶 öffnet `/words/10`. Das Wort hat jetzt eine eigene Adresse, die sich verschicken lässt.
 - `/words/999` zeigt «Word not found.»
 - Vor und Zurück im Browser funktionieren.
 - `npm run build` listet `word-list` und `word-detail` als eigene **Lazy Chunk Files** auf.
 
 «Add word» zeigt vorerst ebenfalls «Word not found.» Das ist kein Fehler beim Abtippen: Eine Route `/words/new` gibt es noch nicht, also hält `words/:id` das Wort «new» für eine Id. In der nächsten Folge ist das behoben.
+
+Die Wände wandern, und da steht sie: 茶, chá, tea. «Hoheit», sagt Cha, «wisst Ihr etwas von einem Mann namens Wasser?» Der Prinz begreift, dass er in dieser Geschichte nicht die Hauptrolle spielt, und verneigt sich trotzdem.
 
 ### Quiz 8
 
@@ -181,4 +193,4 @@ id() = 8 ──► Request für 7 abgebrochen, wieder isLoading(), dann Wort 8
 
 ---
 
-**Nächste Folge:** «Add word» führt noch in die Irre. In [Kapitel 9](09-forms.md) steht dort ein richtiges Formular, das sogar nachfragt, bevor ungespeicherte Eingaben verloren gehen.
+**Vorschau:** Es gibt einen Weg, einen Verbannten zurückzuholen. Dafür braucht es ein Bittgesuch, drei Felder, lückenlos ausgefüllt. Cha greift zum Pinsel, und hinter ihr fällt die Tür ins Schloss. Weiter mit [Folge 9: Formulare](09-forms.md).

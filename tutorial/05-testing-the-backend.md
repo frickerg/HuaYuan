@@ -1,12 +1,18 @@
 ## Kapitel 5: Das Backend testen
 
-**Was bisher geschah:** Die API spricht HTTP, prüft Eingaben und arbeitet mit einer Datenbank. Dass sie das richtig macht, belegen bisher nur ein paar `curl`-Aufrufe.
+*Folge 5: Die kaiserliche Prüfung*
 
-**In dieser Folge:** Das Finale von Teil 1. Tests prüfen all das in Sekunden nach. Dabei zeigt sich, wie viel Spring ein Test wirklich braucht, nämlich meist weniger als gedacht.
+**Was bisher geschah:** Der Palast hat ein Archiv, einen unbestechlichen Chronisten und einen Minister mit Maske. Cha steht in der Chronik. Dass alles richtig funktioniert, belegen bisher aber nur ein paar `curl`-Aufrufe.
 
-### Kernkonzept: Drei Arten von Tests
+Gongschlag. Die Tore der Prüfungshalle schliessen sich. Kanzler Wu nimmt in der ersten Reihe Platz und schlägt langsam seinen Fächer auf.
 
-Der Start der ganzen Spring-App dauert ein paar Sekunden. Deshalb lässt sich wählen, wie viel davon ein Test hochfährt:
+«Ein einziger Fehler», sagt er, «und das Mädchen verlässt den Palast.»
+
+**In dieser Folge:** Das Finale von Teil 1. Tests prüfen in Sekunden nach, was der Palast verspricht. Dabei zeigt sich, wie viel Spring ein Test wirklich braucht, nämlich meist weniger als gedacht.
+
+### Kernkonzept: Die drei Prüfungen
+
+Für jede Prüfung den ganzen Hofstaat zu wecken, dauert zu lang. Der Start der ganzen Spring-App braucht ein paar Sekunden. Deshalb lässt sich wählen, wie viel davon ein Test hochfährt:
 
 | Art | Was startet | Tempo | Wofür |
 |-----|-------------|-------|-------|
@@ -29,7 +35,7 @@ Zusammen ergibt das die **Testpyramide**: viele Unit-Tests, weniger Slice-Tests,
                 ▼ schneller, mehr davon
 ```
 
-Was in welchem Test echt ist und was nur eine Attrappe:
+Nicht jeder in der Halle ist, wer er zu sein scheint. Was in welchem Test echt ist und was nur ein Double:
 
 | | Unit-Test | `@WebMvcTest` | `@DataJpaTest` | `@SpringBootTest` |
 |---|---|---|---|---|
@@ -42,7 +48,7 @@ Was in welchem Test echt ist und was nur eine Attrappe:
 
 - **JUnit** führt die Tests aus. `@Test` markiert eine Testmethode, wie `it(...)`. Spring Boot 4 bringt JUnit 6 mit, Anleitungen zu JUnit 5 gelten für alles in diesem Kapitel weiterhin.
 - **AssertJ** schreibt die Assertions: `assertThat(x).isEqualTo(y)`, wie `expect(x).toBe(y)`.
-- **Mockito** erzeugt die Attrappen, wie `jest.fn()` und `jest.mock`:
+- **Mockito** stellt die Doubles, wie `jest.fn()` und `jest.mock`:
   - `@Mock` erzeugt einen Fake,
   - `when(mock.method(...)).thenReturn(...)` legt seine Antwort fest,
   - `verify(mock).method(...)` prüft, ob er aufgerufen wurde.
@@ -52,7 +58,7 @@ Was in welchem Test echt ist und was nur eine Attrappe:
 - **`@WebMvcTest(WordController.class)`** startet nur die Web-Schicht: Controller, Advice und JSON-Umwandlung. Einen Service gibt es dort nicht, deshalb tritt über **`@MockitoBean`** ein Fake an seine Stelle. Die Requests laufen über **`MockMvc`**. Es übergibt sie direkt dem `DispatcherServlet`, ohne einen Port zu öffnen, und macht Status und JSON überprüfbar.
 - **`@DataJpaTest`** startet nur JPA, die Repositories und Flyway, auf der Testdatenbank. Jeder Test läuft in einer Transaktion, die am Ende zurückgerollt wird. So kommen sich die Tests nicht in die Quere.
 
-**`@Mock` oder `@MockitoBean`?** `@Mock` ist reines Mockito, für Unit-Tests. `@MockitoBean` setzt den Fake *in den Spring-Container*, an die Stelle der echten Bean.
+**`@Mock` oder `@MockitoBean`?** Das eine Double spielt im Hinterhof, das andere schleicht sich in den Palast ein. `@Mock` ist reines Mockito, für Unit-Tests. `@MockitoBean` setzt den Fake *in den Spring-Container*, an die Stelle der echten Bean.
 
 Vorsicht bei älteren Anleitungen: In Spring Boot 4 ist `@MockBean` durch `@MockitoBean` ersetzt, und die Test-Annotationen liegen in neuen Packages. Massgebend sind die Imports in den folgenden Beispielen.
 
@@ -60,7 +66,7 @@ Vorsicht bei älteren Anleitungen: In Spring Boot 4 ist `@MockBean` durch `@Mock
 
 Die Tests liegen unter `src/test/java/io/mugen/huayuan/word/`.
 
-1. `WordServiceTest.java`, ein Unit-Test. Bemerkenswert ist der zweite Test: 茶 ist schon da, also darf `save` nie aufgerufen werden.
+1. `WordServiceTest.java`, die Prüfung des Ministers, ein Unit-Test. Im zweiten Test kehrt die Doppelgängerin zurück: 茶 ist schon da, also darf `save` nie aufgerufen werden.
 
    ```java
    package io.mugen.huayuan.word;
@@ -119,7 +125,7 @@ Die Tests liegen unter `src/test/java/io/mugen/huayuan/word/`.
    }
    ```
 
-2. `WordControllerTest.java`, ein Slice-Test für die Web-Schicht:
+2. `WordControllerTest.java`, die Prüfung am Tor, ein Slice-Test für die Web-Schicht:
 
    ```java
    package io.mugen.huayuan.word;
@@ -180,7 +186,7 @@ Die Tests liegen unter `src/test/java/io/mugen/huayuan/word/`.
    }
    ```
 
-3. `WordRepositoryTest.java`, ein Slice-Test für JPA. Nebenbei prüft er auch die Migrationen.
+3. `WordRepositoryTest.java`, die Prüfung im Archiv, ein Slice-Test für JPA. Nebenbei prüft er auch die Migrationen.
 
    ```java
    package io.mugen.huayuan.word;
@@ -212,7 +218,7 @@ Die Tests liegen unter `src/test/java/io/mugen/huayuan/word/`.
    }
    ```
 
-4. `WordApiIntegrationTest.java`, ein Test der ganzen App:
+4. `WordApiIntegrationTest.java`, die Prüfung des ganzen Hofes. Für die Dauer eines Tests steht 水 im Archiv, gleich neben 茶. Danach kommt das Rollback, und er ist wieder fort:
 
    ```java
    package io.mugen.huayuan.word;
@@ -271,9 +277,13 @@ Die Tests liegen unter `src/test/java/io/mugen/huayuan/word/`.
 
 ### Check
 
+Der letzte Pinselstrich trocknet. Der Kanzler beugt sich vor.
+
 ```bash
 ./gradlew test     # BUILD SUCCESSFUL, der Report liegt in build/reports/tests/test/index.html
 ```
+
+`BUILD SUCCESSFUL`. Der Hof jubelt, und Wus Fächer zerbricht mit einem trockenen Knacken. Cha jubelt nicht. Sie schaut auf die leere Stelle im Archiv, an der einen Test lang ein Name stand.
 
 ### Quiz 5
 
@@ -286,4 +296,6 @@ Die Tests liegen unter `src/test/java/io/mugen/huayuan/word/`.
 
 ---
 
-**Ende von Teil 1.** Das Backend steht: Es hat Schichten, eine Datenbank, gute Manieren und Tests. Nur zu sehen ist davon noch nichts. **Nächste Folge:** Szenenwechsel ins Frontend, mit [Kapitel 6: Components und Signals](06-components-and-signals.md).
+**Ende von Teil 1.** Der Frühlingspalast steht: mit Rangordnung, Archiv, Gericht und bestandener Prüfung. Nur sehen kann ihn von aussen niemand.
+
+**Vorschau:** Jenseits des Flusses, auf der Seite mit dem Port 4200, gehen in einem Palast aus Spiegeln die Lichter an. Ein Mann tritt auf den Balkon. Er kennt weder Chun noch Cha, und trotzdem steht auf seiner Leinwand schon ihr Zeichen. Weiter mit [Folge 6: Components und Signals](06-components-and-signals.md).

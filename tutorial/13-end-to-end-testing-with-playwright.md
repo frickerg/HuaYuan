@@ -1,14 +1,24 @@
 ## Kapitel 13: End-to-End-Tests mit Playwright
 
-**Was bisher geschah:** 茶 war von Anfang an dabei. Es hat den Umzug in die Datenbank mitgemacht, eine eigene Adresse erhalten und jeden Versuch abgewehrt, es doppelt anzulegen.
+*Folge 13: Der Tod der Cha*
 
-**In dieser Folge:** Es wird gelöscht. Von einem Roboter.
+**Was bisher geschah:** Ein Mädchen ohne Vergangenheit fand im Palast einen Namen, eine Adresse und ihre grosse Liebe. Kanzler Wu will sie auslöschen. Der Erlass gilt der Nummer 2, und heute wird er vollstreckt.
+
+Schnee fällt auf den Hof. Cha tritt vor, ganz in Weiss. Shui muss von vier Wachen gehalten werden.
+
+«Meisterin Lin», sagt Kanzler Wu sanft. «Euer Werk. Eure Hand.»
+
+Lin Yu verneigt sich. Neben ihr steht eine Gestalt ohne Gesicht, die nie müde wird, nie zögert und jeden Klick ausführt: **Playwright**.
+
+«Er wird es tun», sagt sie, und niemand hört, wie ihre Stimme bricht.
+
+**In dieser Folge:** 茶 wird gelöscht.
 
 Dieses Finale läuft anders als die übrigen Folgen. Setup und Konzepte sind vorgegeben, dazu kommt ein genauer Auftrag. Den Test selbst zu schreiben, ist diesmal die Aufgabe. Ganz am Ende steht eingeklappt eine Lösung, am besten aber erst nach einem eigenen Versuch.
 
-### Kernkonzept: Wo End-to-End-Tests hingehören
+### Kernkonzept: End-to-End-Tests, das Stück auf der grossen Bühne
 
-Die Vitest-Tests rendern eine Component in jsdom, einem nachgebauten DOM ohne Layout, ohne echte Eingaben und ohne echtes Netzwerk. **End-to-End-Tests (E2E)** steuern einen echten Browser durch die echte App, so wie ein Mensch. Sie finden, was Unit-Tests nicht erkennen können: Fehler im Routing oder im Proxy, ein fremdes Widget, das anders rendert als gedacht, CSS, das einen Button verdeckt.
+Das Schattentheater aus Folge 10 genügt für diesen Auftritt nicht. Die Vitest-Tests rendern eine Component in jsdom, einem nachgebauten DOM ohne Layout, ohne echte Eingaben und ohne echtes Netzwerk. **End-to-End-Tests (E2E)** steuern einen echten Browser durch die echte App, so wie ein Mensch. Sie finden, was Unit-Tests nicht erkennen können: Fehler im Routing oder im Proxy, ein fremdes Widget, das anders rendert als gedacht, CSS, das einen Button verdeckt.
 
 Dafür sind sie langsamer und schwerer zu debuggen. Deshalb gibt es nur wenige davon, für die wichtigsten Abläufe. Es ist die **Testpyramide** aus Kapitel 5: viele Unit-Tests, einige Integrationstests, eine Handvoll E2E-Tests an der Spitze.
 
@@ -20,16 +30,18 @@ Netzwerk              HttpTestingController             echtes Backend oder page
 Tempo                 Millisekunden                     Sekunden
 ```
 
-### Kernkonzept: Die vier Prinzipien von Playwright
+### Kernkonzept: Die vier Tugenden des Gesichtslosen
 
-Playwright ist heute das übliche Werkzeug dafür, die wichtigste Alternative ist Cypress. Vier Prinzipien sind zentral:
+Playwright ist heute das übliche Werkzeug dafür, die wichtigste Alternative ist Cypress. Vier Tugenden zeichnen es aus:
 
 - **Locators** finden Elemente so, wie ein Mensch sie findet, also über Rolle und sichtbaren Namen statt über CSS-Klassen: `page.getByRole('button', { name: 'Save' })`, `page.getByPlaceholder('Search')`, `page.getByText('茶')`. Klassen wie `.dx-data-row` gehören zur Library und können sich mit jedem Update ändern. Rollen und Beschriftungen gehören zur sichtbaren Oberfläche. Mit `locator.filter({ hasText: '茶' })` lässt sich eine Liste eingrenzen.
 - **Auto-Waiting:** Jede Aktion (`click`, `fill`) wartet, bis das Element bereit ist, bei einem Klick also sichtbar, aktiv und nicht mehr in Bewegung. Und jede Web-First Assertion (`await expect(locator).toHaveCount(2)`) wird so lange wiederholt, bis sie erfüllt ist oder die Zeit abläuft. `waitForTimeout` ist so gut wie nie nötig. Wenn doch, liegt das Problem meist woanders.
 - **Isolation:** Jeder Test erhält einen frischen **Browser Context**, ein sauberes Profil ohne Cookies und Storage. So beeinflussen sich die Tests nicht gegenseitig.
 - **Kontrolle über das Netzwerk:** `page.route('**/api/words*', route => route.fulfill({ json: [...] }))` fängt einen Request im Browser ab und beantwortet ihn, das Backend wird nicht gebraucht. Mit `page.waitForRequest(...)` lässt sich prüfen, ob ein Request wirklich abgeschickt wurde.
 
-**Gemockte API oder echtes Backend?**
+An dieser Stelle hebt der alte Flyway in der letzten Reihe eine Augenbraue.
+
+**Gemockte API oder echtes Backend?** Das ist die Frage, an der in dieser Folge ein Leben hängt.
 
 | | Dafür | Dagegen |
 |---|---|---|
@@ -80,9 +92,9 @@ npx playwright codegen localhost:4200   # zeichnet Klicks auf und schreibt die L
 npx playwright show-report         # der HTML-Report, mit Traces fehlgeschlagener Tests
 ```
 
-### Der Auftrag: 茶 löschen
+### Der Erlass: 茶 löschen
 
-Gesucht ist `e2e/word-list.spec.ts` mit einem einzigen Test, **"deletes a word from the grid"**, gegen eine **gemockte API**. Das Backend muss dafür nicht laufen.
+Der Kanzler entrollt das Dokument und liest vor. Gesucht ist `e2e/word-list.spec.ts` mit einem einzigen Test, **"deletes a word from the grid"**, gegen eine **gemockte API**. Das Backend muss dafür nicht laufen.
 
 1. **Arrange:** `GET /api/words` wird gemockt und liefert zwei Wörter: 茶 (Id 2, chá, tea) und 水 (Id 11, shuǐ, water). `DELETE /api/words/2` wird mit `204` beantwortet. Jeder andere Request an `/api` soll den Test scheitern lassen, damit ein Tippfehler in einer URL nicht unbemerkt bleibt.
 2. **Act:** `/words` öffnen, in der Zeile von 茶 auf «Delete» klicken und im Dialog von DevExtreme bestätigen.
@@ -91,13 +103,13 @@ Gesucht ist `e2e/word-list.spec.ts` mit einem einzigen Test, **"deletes a word f
    - Ein `DELETE`-Request ging an `/api/words/2`, und zwar genau einer.
    - Nach dem Löschen ist die Zeile von 茶 weg, die von 水 noch da, und die Zusammenfassung lautet «1 words».
 
-**Spielregeln:**
+**Die Bedingungen des Hofes:**
 
 - Locators suchen über Rolle, Text oder Placeholder. CSS-Klassen von DevExtreme sind nur erlaubt, wenn es nicht anders geht, und dann mit einem Kommentar zur Begründung.
 - Kein `waitForTimeout`.
 - Nach dem Löschen lädt das Grid neu. Bei diesem zweiten `GET` muss der Mock die richtigen Daten liefern, er braucht also ein Gedächtnis.
 
-**Tipps, falls es stockt:**
+**Zugeflüsterte Hinweise, falls es stockt:**
 
 - `codegen` und der Locator-Picker im UI-Modus zeigen, welche Rollen DevExtreme dem Grid, den Zeilen, dem Delete-Link und den Buttons im Dialog gibt.
 - `waitForRequest` muss **vor** dem Klick starten, der den Request auslöst. Das `await` darauf folgt danach. Sonst ist der Request womöglich schon vorbei, bevor darauf gewartet wird.
@@ -110,11 +122,15 @@ Gesucht ist `e2e/word-list.spec.ts` mit einem einzigen Test, **"deletes a word f
 
 ### Check
 
+Der Gesichtslose hebt die Hand. Cha schliesst die Augen.
+
 ```bash
 npm run e2e        # grün, bei gestopptem Backend
 ```
 
-Ein Test, der nie rot war, beweist wenig. Deshalb wird die App nun absichtlich beschädigt: In `word.service.ts` wird die URL zum Löschen zu `/api/word/${id}`. Der Test muss rot werden, mit einer verständlichen Meldung. Danach wird die Änderung rückgängig gemacht.
+Der Kanzler ist misstrauisch, und er hat recht: Ein Test, der nie rot war, beweist wenig. Deshalb wird die App nun absichtlich beschädigt. In `word.service.ts` wird die URL zum Löschen zu `/api/word/${id}`. Der Test muss rot werden, mit einer verständlichen Meldung. Danach wird die Änderung rückgängig gemacht.
+
+`204`. Die Zeile von 茶 ist leer. «1 words», meldet das Gitter. Shuis Schrei hallt über den Fluss. Kanzler Wu schlägt den Fächer zu, lächelt und geht. Er blickt nicht zurück. Hätte er es getan, wäre ihm vielleicht aufgefallen, dass der Frühlingspalast die ganze Zeit im Dunkeln lag.
 
 ### Quiz 13
 
@@ -189,4 +205,28 @@ Gute Argumente fürs Interview:
 
 ---
 
-**Ende der Staffel.** 茶 ist gelöscht, zumindest im Mock. Entstanden ist eine App, die vom Button bis zur Datenbank keine Geheimnisse mehr hat. In der [TODO.md](../TODO.md) wartet die nächste Staffel: HuaYuan, der Garten der Worte.
+### Letzte Szene
+
+Drei Tage später, im Archiv.
+
+«Ihr habt sie getötet.» Shuis Stimme ist kaum noch zu hören.
+
+«Das Backend war gestoppt», sagt Lin Yu.
+
+Er hebt den Kopf.
+
+«Kein Request hat je den Fluss überquert. `page.route` hat ihn abgefangen und mit `204` geantwortet. Der ganze Hof sah eine Bühne, auf der zwei Schauspieler standen: eine Cha mit der Nummer 2 und ein Shui mit der Nummer 11.» Sie schlägt das Register auf und dreht es zu ihm. «Der Kanzler hat das alte Register gelesen. Er hat nie nachgesehen, welche Nummer sie im Archiv trägt.»
+
+Meister Flyway legt den Pinsel ab. «V2», sagt er. «Letzte Zeile. Checksumme unverändert.»
+
+Nummer 10. 茶.
+
+Hinter den Regalen klirrt eine Schale. Es duftet, zum ersten Mal in diesem Palast, nach frischem Tee.
+
+*Ende der ersten Staffel.*
+
+---
+
+**Nach dem Abspann:** Der Palast startet neu. Cha schlägt die Augen auf, denn sie steht in der Chronik und kehrt jeden Morgen zurück. Sie greift neben sich, und der Platz ist leer. H2 hat die Nummer 11 vergessen. In ihrer Hand liegt ein Zettel in Lin Yus Schrift: *Sucht PostgreSQL. Es vergisst niemanden.*
+
+Die zweite Staffel beginnt in der [TODO.md](../TODO.md), Aufgabe 1.
