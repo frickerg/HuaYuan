@@ -34,6 +34,10 @@ public class WordService {
     }
 
     public WordResponse create(CreateWordRequest request) {
+        boolean exists = words.values().stream().anyMatch(w -> w.hanzi().equals(request.hanzi()));
+        if(exists) {
+            throw new DuplicateWordException(request.hanzi());
+        }
         long id = nextId.getAndIncrement();
         WordResponse word = new WordResponse(id, request.hanzi(), request.pinyin(), request.meaning());
         words.put(id, word);

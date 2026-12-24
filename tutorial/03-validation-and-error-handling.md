@@ -190,11 +190,27 @@ Beim dritten Urteil geht ein Raunen durch den Saal. `409 Conflict`. «Word 茶 a
 ### Quiz 3
 
 1. Was passiert Schritt für Schritt, wenn ein Request mit ungültigem Body auf einen Parameter mit `@Valid @RequestBody` trifft?
+- Der Body wird gegen die Regeln im Record geprüft
+- Wenn der Body ungültig ist schmeisst Spring eine entsprechende Exception
+- Diese Exception wird dann vom ApiExceptionHandler abgefangen
 2. `@ControllerAdvice` und `@RestControllerAdvice`: Was ist der Unterschied? Wie lässt sich eine Advice-Klasse auf bestimmte Controller beschränken?
+- Der RestControllerAdvice ist eine Kombi aus @ControllerAdvice + @ResponseBody
+- Beschränken kann man über @RestControllerAdvice(assignableTypes = Klasse.class) oder @RestControllerAdvice(basePackages = "com.xyz.word")
 3. Was ist `ProblemDetail`, und warum lohnt sich ein Standardformat für Fehler?
+- ProblemDetail ist ein definiertes Format für eine Fehlermeldung.
+- Ein Standardformat über den ExceptionHandler lohnt sich, da es vom Frontend einheitlich behandelt werden kann
 4. Warum Exceptions plus Advice, statt in jeder Controller-Methode `ResponseEntity.notFound()` zurückzugeben?
+- Die Übersetzung von allen Fehlern zu entsprechenden Statuscodes stehen an gleicher Stelle.
+- Der Service meldet «Wort fehlt» und kümmert sich nicht um die HTTP-Fehler aus dem ExceptionHandler
 5. Wohin gehört Validierung: ins DTO, in den Service oder in die Datenbank? Reicht es, doppelte `hanzi` im Service zu prüfen, oder können zwei gleichzeitige Requests trotzdem durchrutschen?
+- Validierung kommt an allen drei Orten statt.
+  - DTO: die Form (z.B. leer, zu lang)
+  - Service: die Businesslogik (z.B. Duplikate)
+  - Datenbank: die letzte Garantie, auch bei gleichzeitigen Requests
+- Die Prüfung im Service reicht nicht. Ein Unique-Constraint stellt sicher, dass die Datenbank den zweiten Eintrag ablehnt.
 6. Welche Informationen dürfen niemals in einer Fehlermeldung an den Client landen?
+- Benutzerdaten, welche einen Angreifer dazu ermöglichen würden, Daten abzugreifen
+- Server-Spezifische Daten wie Stack-Trances SQL-Abfragen, Code-Details, Tokens etc.
 
 ---
 

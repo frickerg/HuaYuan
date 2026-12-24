@@ -1,5 +1,6 @@
 package io.mugen.huayuan.word;
 
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -27,7 +28,7 @@ public class WordController {
     }
 
     @PostMapping
-    public ResponseEntity<WordResponse> create(@RequestBody CreateWordRequest request) {
+    public ResponseEntity<WordResponse> create(@Valid @RequestBody CreateWordRequest request) {
         WordResponse created = wordService.create(request);
         return ResponseEntity.created(URI.create("/api/words/" + created.id())).body(created);
     }
