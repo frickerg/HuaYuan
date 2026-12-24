@@ -264,12 +264,30 @@ curl -i localhost:8080/api/words/99                                  # 500, repa
 ### Quiz 2
 
 1. `@Controller` und `@RestController`: Was ist der Unterschied?
+- Ein Controller gibt lediglich einen Namen eines HTML-Templates aus, ein RestController ist eine Rest Route die API-Abfragen handled
+- @RestController = @Contorller + @ResponseBody
 2. `@PathVariable`, `@RequestParam`, `@RequestBody`: Wann passt was?
+- Path variable ist direkt im API path (z.B. /api/word/:id)
+- Request param ist in der URI als param dabei (z.B. /api/word?q=cha)
+- Request body ist ein vollständiges Request-Object (z.B. ein ganzes DTO, welches mit POST erzeugt wird)
 3. `PUT`, `PATCH`, `POST`: Welche davon sind idempotent, und was heisst idempotent überhaupt?
+- Idempotent bedeutet, dass der Request das Gleiche Ergebnis erzeugt, auch wenn man es mehrmals ausführt
+- PUT is idempotent, da es die gesamte Ressource ersetzt
+- Bei PATCH und POST muss man das programmatisch lösen
 4. Was sollte ein erfolgreicher `POST` zurückgeben, der eine Ressource anlegt? Und ein erfolgreicher `DELETE`?
+- Ein 201 (CREATED) + Location Header der neuen Ressource. Meistens wird das DTO, welches erzeugt wurde auch noch mitgegeben
+- Bei Delete ein 200 (OK) mit Body, 204 (NO CONTENT) ohne Body
 5. Warum gibt ein Controller DTOs zurück und keine Entities? Zwei Gründe.
+- Entities sind die Repräsentation einer Datenbank-Entity. Das muss unser Controller nicht wissen
+- Ein DTO ist losgekoppelt von der Datenbank. Bei DB-Änderungen muss man das DTO also nirgends anpassen
+- Kontrolle über die Felder: Logik wie ein Passwort Hash und automatisch generierte IDs werden vom Service an die Entity geschickt
+- Das DTO hat diese Felder nicht. Darum sieht der Client den Hash nie und kann keine eigene id setzen.
 6. Warum nutzt `WordService` eine `ConcurrentHashMap` und einen `AtomicLong` statt einer `HashMap` und eines `long`-Zählers?
+- Da ein Increment und ein PUT aus mehreren Schritten bestehen, muss das Ganze Thread-Safe sein. Dies ist mit Atomic und Concurrent garantiert.
 7. Wie liesse sich `GET /api/words` um Paging erweitern? Welcher Statuscode bedeutet «nicht eingeloggt», welcher «eingeloggt, aber nicht berechtigt»?
+- Paging geht im Get-Request, man könnte ein Offset und eine page size in die Query mit einbauen
+- nicht eingeloggt 401 Unauthorized
+- nicht berechtigt 403 Forbidden
 
 ---
 

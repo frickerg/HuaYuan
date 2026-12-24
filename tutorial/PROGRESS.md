@@ -12,7 +12,7 @@ An empty status means not started.
 |------|---------|--------|
 | | [0. Introduction](00-introduction.md) | DONE |
 | Backend | [1. Spring Boot and dependency injection](01-spring-boot-and-dependency-injection.md) | DONE |
-| | [2. A REST API](02-a-rest-api.md) |  |
+| | [2. A REST API](02-a-rest-api.md) | DONE |
 | | [3. Validation and error handling](03-validation-and-error-handling.md) |  |
 | | [4. Persistence with JPA and Flyway](04-persistence-with-jpa-and-flyway.md) |  |
 | | [5. Testing the backend](05-testing-the-backend.md) |  |
