@@ -15,6 +15,4 @@ public interface WordRepository extends JpaRepository<Word, Long> {
             or lower(w.meaning) like lower(concat('%', :q, '%'))
         order by w.id""")
     List<Word> search(String q);
-
-    boolean findByPinyinContainingIgnoreCase(String pinyin);
 }

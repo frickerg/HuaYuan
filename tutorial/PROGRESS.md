@@ -14,7 +14,7 @@ An empty status means not started.
 | Backend | [1. Spring Boot and dependency injection](01-spring-boot-and-dependency-injection.md) | DONE |
 | | [2. A REST API](02-a-rest-api.md) | DONE |
 | | [3. Validation and error handling](03-validation-and-error-handling.md) | DONE |
-| | [4. Persistence with JPA and Flyway](04-persistence-with-jpa-and-flyway.md) |  |
+| | [4. Persistence with JPA and Flyway](04-persistence-with-jpa-and-flyway.md) | DONE |
 | | [5. Testing the backend](05-testing-the-backend.md) |  |
 | Frontend | [6. Components and signals](06-components-and-signals.md) |  |
 | | [7. Services, dependency injection and HTTP](07-services-dependency-injection-and-http.md) |  |
