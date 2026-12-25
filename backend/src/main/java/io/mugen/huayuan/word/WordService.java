@@ -1,52 +1,47 @@
 package io.mugen.huayuan.word;
 
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 
 @Service
+@Transactional(readOnly = true)
 public class WordService {
-    private final Map<Long, WordResponse> words = new ConcurrentHashMap<>();
-    private final AtomicLong nextId = new AtomicLong(1);
+    private final WordRepository repository;
 
-    public WordService() {
-        create(new CreateWordRequest("你好", "nǐ hǎo", "hello"));
-        create(new CreateWordRequest("茶", "chá", "tea"));
+    public WordService(WordRepository repository) {
+        this.repository = repository;
     }
 
     public List<WordResponse> findAll(String query) {
-        return words.values().stream()
-                .filter(w -> query == null || query.isBlank() || w.meaning().contains(query))
-                .sorted(Comparator.comparing(WordResponse::id))
-                .toList();
+        List<Word> words = (query == null || query.isBlank())
+                ? repository.findAll(Sort.by("id"))
+                : repository.search(query.trim());
+        return words.stream().map(WordResponse::from).toList();
     }
 
     public WordResponse findById(Long id) {
-        WordResponse word = words.get(id);
-        if(word == null) {
-            throw new WordNotFoundException(id);
-        }
-        return word;
+        return repository.findById(id)
+                .map(WordResponse::from)
+                .orElseThrow(() -> new WordNotFoundException(id));
     }
 
+    @Transactional
     public WordResponse create(CreateWordRequest request) {
-        boolean exists = words.values().stream().anyMatch(w -> w.hanzi().equals(request.hanzi()));
-        if(exists) {
+        if(repository.existsByHanzi(request.hanzi())) {
             throw new DuplicateWordException(request.hanzi());
         }
-        long id = nextId.getAndIncrement();
-        WordResponse word = new WordResponse(id, request.hanzi(), request.pinyin(), request.meaning());
-        words.put(id, word);
-        return word;
+        Word saved = repository.save(new Word(request.hanzi(), request.pinyin(), request.meaning()));
+        return WordResponse.from(saved);
     }
 
+    @Transactional
     public void delete(Long id) {
-        if (words.remove(id) == null) {
+        if (!repository.existsById(id)) {
             throw new WordNotFoundException(id);
         }
+        repository.deleteById(id);
     }
 }
