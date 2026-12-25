@@ -22,6 +22,10 @@ public class WordService {
         return words.stream().map(WordResponse::from).toList();
     }
 
+    public List<WordWithSentences> findAllWithSentences() {
+        return repository.findAllWithSentences().stream().map(WordWithSentences::from).toList();
+    }
+
     public WordResponse findById(Long id) {
         return repository.findById(id)
                 .map(WordResponse::from)

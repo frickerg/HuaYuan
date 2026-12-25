@@ -16,5 +16,8 @@ public interface WordRepository extends JpaRepository<Word, Long> {
         order by w.id""")
     List<Word> search(String q);
 
+    @Query("select w from Word w join fetch w.sentences order by w.id")
+    List<Word> findAllWithSentences();
+
     boolean findByPinyinContainingIgnoreCase(String pinyin);
 }

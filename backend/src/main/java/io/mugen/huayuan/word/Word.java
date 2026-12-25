@@ -2,6 +2,9 @@ package io.mugen.huayuan.word;
 
 import jakarta.persistence.*;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Entity
 public class Word {
     @Id
@@ -16,6 +19,9 @@ public class Word {
 
     @Column(nullable = false)
     private String meaning;
+
+    @OneToMany(mappedBy = "word")
+    private List<ExampleSentence> sentences = new ArrayList<>();
 
     protected Word() {}
 
@@ -39,5 +45,9 @@ public class Word {
 
     public String getMeaning() {
         return meaning;
+    }
+
+    public List<ExampleSentence> getSentences() {
+        return sentences;
     }
 }

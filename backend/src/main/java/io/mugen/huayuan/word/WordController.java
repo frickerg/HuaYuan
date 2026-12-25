@@ -27,6 +27,11 @@ public class WordController {
         return wordService.findById(id);
     }
 
+    @GetMapping("/with-sentences")
+    public List<WordWithSentences> listWithSentences() {
+        return wordService.findAllWithSentences();
+    }
+
     @PostMapping
     public ResponseEntity<WordResponse> create(@Valid @RequestBody CreateWordRequest request) {
         WordResponse created = wordService.create(request);
