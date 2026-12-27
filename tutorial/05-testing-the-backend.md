@@ -23,26 +23,28 @@ Für jede Prüfung den ganzen Hofstaat zu wecken, dauert zu lang. Der Start der 
 Zusammen ergibt das die **Testpyramide**: viele Unit-Tests, weniger Slice-Tests, eine Handvoll vollständiger Tests.
 
 ```
-                ▲ langsamer, mehr von der App
-               ╱ ╲
-              ╱   ╲          @SpringBootTest   die ganze App     eine Handvoll
-             ╱─────╲
-            ╱       ╲        Slice-Tests       eine Schicht      einige
-           ╱─────────╲       @WebMvcTest, @DataJpaTest
-          ╱           ╲
-         ╱             ╲     Unit-Tests        ohne Spring       viele
-        ╱───────────────╲
-                ▼ schneller, mehr davon
+                  ▲ langsamer, mehr von der App
+                  ┌───────────────────────────┐
+                  │      @SpringBootTest      │
+                  │  ganze App, eine Handvoll │
+         ┌────────┴───────────────────────────┴────────┐
+         │    Slice-Tests: @WebMvcTest, @DataJpaTest   │
+         │             eine Schicht, einige            │
+┌────────┴─────────────────────────────────────────────┴────────┐
+│                           Unit-Tests                          │
+│                       ohne Spring, viele                      │
+└───────────────────────────────────────────────────────────────┘
+                     ▼ schneller, mehr Tests
 ```
 
-Nicht jeder in der Halle ist, wer er zu sein scheint. Was in welchem Test echt ist und was nur ein Double:
+Nicht jeder in der Halle ist, wer er zu sein scheint. Was in welchem Test echt ist, was nur ein Double ist und was gar nicht erst startet:
 
-| | Unit-Test | `@WebMvcTest` | `@DataJpaTest` | `@SpringBootTest` |
+| Baustein | Unit-Test | `@WebMvcTest` | `@DataJpaTest` | `@SpringBootTest` |
 |---|---|---|---|---|
-| `WordController` + Advice + JSON | | echt | | echt |
-| `WordService` | echt, mit `new` gebaut | Fake per `@MockitoBean` | | echt |
-| `WordRepository` | Fake per `@Mock` | | echt | echt |
-| Datenbank + Flyway | | | echt, Rollback nach jedem Test | echt |
+| `WordController` + Advice + JSON | ❌ keine | ✅ echt | ❌ keine | ✅ echt |
+| `WordService` | ✅ echt, mit `new` gebaut | ⚠️ Fake per `@MockitoBean` | ❌ keine | ✅ echt |
+| `WordRepository` | ⚠️ Fake per `@Mock` | ❌ keine | ✅ echt | ✅ echt |
+| Datenbank + Flyway | ❌ keine | ❌ keine | ✅ echt, Rollback nach jedem Test | ✅ echt |
 
 **Das Werkzeug:**
 
@@ -288,11 +290,27 @@ Der letzte Pinselstrich trocknet. Der Kanzler beugt sich vor.
 ### Quiz 5
 
 1. Unit-Test, Slice-Test, Integrationstest: Was lädt jeder, und wann passt welcher?
+- Unit-Test: einfacher Test für die programmlogik, testet nur die kleinstmögliche Unit
+- Slice-Test: lädt nur eine Schicht (z.B. nur Web oder nur JPA). Passt für HTTP-Verhalten vom Controller oder für Queries im Repository
+- Integrationstest: @SpringBootTest lädt die ganze App. Ist am langsamsten, sollte für komplette Routen verwendet werden
 2. Was lädt `@WebMvcTest`, und was nicht? Wozu braucht es `@MockitoBean`?
+- Ladet nur die Web-Schicht: Controller, ApiExceptionHandler und die JSON-Umwandlung
+- Alles DB-Seitige wird nicht geladen (Services, Repositories, DB)
+- Controller braucht im Constructor einen Service, damit der Test startet. `@MockitoBean` mockt den Service
 3. `@Mock` und `@MockitoBean`: Was ist der Unterschied?
+- @Mock ist reines Mockito ohne Spring, für Unit-Tests (z.B. für fixtures)
+- @MockitoBean ersetzt die echte Bean im Spring-Container durch einen Fake, für Slice-Tests oder SpringBootTest
 4. Warum macht `@DataJpaTest` nach jedem Test ein Rollback, und warum bleiben dadurch manche Bugs unentdeckt?
+- Damit jeder Test mit den gleichen Daten startet und sich die Tests nicht gegenseitig beeinflussen
+- Ein JpaTest schreibt nichts in die echte Datenbank (nur H2), deshalb bleiben Constraints von der echten DB unentdeckt
+- Es findet bei einem JpaTest kein commit statt, d.h. ein constraint bug, der nur bei einem UPDATE erkennbar wäre, geht hier ungesehen an uns vorbei
 5. Wie liesse sich gegen ein echtes PostgreSQL statt gegen H2 testen? (Tipp: Testcontainers.)
+- Testcontainers startet für die Tests ein echtes PostgreSQL in einem Docker-Container und räumt es danach wieder weg
+- Lohnt sich als Systemtest, weil sich H2 nicht überall gleich verhält wie PostgreSQL
 6. Für eine Programmieraufgabe stehen 2 Stunden zur Verfügung. Was wird zuerst getestet, was weggelassen?
+- Zuerst die BusinessRules im Service mit Unit-Tests, die sind schnell geschrieben
+- Dann ein @WebMvcTest für die Statuscodes (400, 404) und ein Integrationstest für den wichtigsten Ablauf
+- Weglassen würde ich Getter/Setter DTOs und Records sowie Framework-Code (z.B. `findAll()`)
 
 ---
 
