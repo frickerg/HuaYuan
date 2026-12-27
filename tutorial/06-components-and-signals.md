@@ -71,16 +71,49 @@ Eselsbrücke: Eckige Klammern führen Daten **hinein**, runde Klammern führen E
 
 Der Prinz zupft an einem Seidenfaden. Weit hinten im Saal klingelt ein einziges Glöckchen, und nur ein einziger Spiegel dreht sich. Alle anderen bleiben still.
 
-Ein **Signal** umhüllt einen Wert und weiss, wer ihn liest:
+**Das Problem:** Eine normale Variable ändert sich lautlos.
 
 ```ts
-const count = signal(0);   // anlegen
-count();                   // lesen: wie eine Funktion aufrufen
-count.set(5);              // ersetzen
-count.update((n) => n + 1);   // neuen Wert aus dem alten ableiten
+let count = 1;   // auf der Seite steht: 1 Wort
+count = 2;       // auf der Seite steht immer noch: 1 Wort
+```
+
+Niemand erfährt von der Änderung, auch die Seite nicht. Damit die Anzeige zu den Daten passt, muss Angular mitbekommen, wann sich ein Wert ändert.
+
+#### `signal`: ein Wert, der Änderungen meldet
+
+Ein **Signal** ist eine Schachtel mit einem Wert darin. Wer den Wert liest, wird notiert und bei einer Änderung benachrichtigt:
+
+```ts
+const count = signal(1);        // Schachtel mit Startwert 1
+count();                        // lesen: Die Klammern bedeuten «hineinschauen»
+count.set(2);                   // einen neuen Wert hineinlegen
+count.update((n) => n + 1);     // den neuen Wert aus dem alten berechnen: 3
 ```
 
 Jeder Spiegel hängt mit einem Faden an genau den Werten, die er zeigt. Liest das Template `count()`, knüpft Angular einen solchen Faden. Ändert sich `count`, wird **genau dort im DOM aktualisiert, wo der Wert gelesen wird**. Virtual DOM, Diff und ein Re-Render der ganzen Component entfallen.
+
+#### `computed`: ein Wert, der sich aus anderen berechnet
+
+Das Prinzip ist aus Excel bekannt. Steht in C1 die Formel `=A1*B1`, wird C1 neu berechnet, sobald sich A1 oder B1 ändert:
+
+```ts
+const preis = signal(10);
+const menge = signal(3);
+const total = computed(() => preis() * menge());
+
+total();        // 30
+menge.set(5);
+total();        // 50
+```
+
+- **Schreibgeschützt:** `total.set(99)` gibt es nicht, der Wert kommt immer aus der Formel.
+- **Findet Abhängigkeiten selbst:** Beim Rechnen liest die Formel `preis()` und `menge()`. Angular merkt sich genau diese beiden.
+- **Gecacht:** Das Ergebnis wird aufbewahrt. Neu gerechnet wird erst, wenn sich `preis` oder `menge` geändert hat.
+
+In React entspricht das ungefähr `useMemo`, nur ohne Dependency Array.
+
+Ein `computed` darf auch auf einem anderen `computed` aufbauen. Genau so entsteht weiter unten die Suche in der Wortliste:
 
 ```
 words = signal([...])       query = signal('')        beschreibbar: über set / update
@@ -98,9 +131,35 @@ Template: {{ count() }} und @for (w of filtered(); ...)       nur diese Stellen 
 Eingabe im Suchfeld: query.set('t') → filtered → count → die DOM-Stellen, die sie lesen
 ```
 
-- **`computed(() => ...)`** ist ein schreibgeschütztes Signal, das sich aus anderen ergibt. Wie `useMemo`, nur findet es seine Abhängigkeiten selbst: Es merkt sich jedes gelesene Signal, cacht das Ergebnis und rechnet erst neu, wenn sich eines davon ändert.
-- **`effect(() => ...)`** führt Code aus, wenn sich gelesene Signals ändern. Wie `useEffect`, wieder mit automatischen Abhängigkeiten. Gedacht ist es für Nebenwirkungen (Logging, `localStorage`, externe Libraries). Um ein Signal aus einem anderen zu berechnen, ist `computed` zuständig.
-- **Signals vergleichen per Referenz**, wie React-State. `words().push(x)` verändert das Array, ohne dass Angular es bemerkt. Es muss immer ein neuer Wert entstehen: `words.update((ws) => [...ws, x])`.
+#### `effect`: etwas tun, wenn sich ein Wert ändert
+
+`computed` liefert einen Wert. `effect` liefert keinen, sondern führt eine Aktion aus:
+
+```ts
+effect(() => {
+  localStorage.setItem('menge', String(menge()));
+});
+```
+
+Der Code läuft einmal am Anfang und danach wieder, wenn sich `menge` geändert hat. Hier speichert er die Menge im Browser. Solche Aktionen nach aussen heissen **Nebenwirkungen**, weitere Beispiele sind Logging und externe Libraries. In React entspricht das ungefähr `useEffect`, wieder ohne Dependency Array.
+
+**Faustregel:** Wird ein Wert gebraucht, passt `computed`. Soll etwas passieren, passt `effect`.
+
+#### Warum `push` nicht funktioniert
+
+Eine Variable enthält ein Array nicht direkt, sondern nur einen Verweis darauf, wie die Adresse eines Hauses. Das ist die **Referenz**. Bei `set` und `update` prüft ein Signal nur, ob die Adresse neu ist. Ins Haus hinein schaut es nicht:
+
+```ts
+const words = signal(['你好']);
+
+words().push('茶');
+// gleiches Haus, neues Möbelstück: Das Signal erfährt nichts davon
+
+words.update((ws) => [...ws, '茶']);
+// neues Haus, neue Adresse: Das Signal meldet die Änderung
+```
+
+`[...ws, '茶']` erzeugt ein neues Array mit allen Elementen aus `ws` und `'茶'` am Ende. Für Objekte gilt dasselbe, und auch React-State wird per Referenz verglichen.
 
 ### Kernkonzept: Inputs, Outputs und die Etikette zwischen Eltern und Kindern
 
