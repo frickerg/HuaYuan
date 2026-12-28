@@ -337,12 +337,21 @@ Der Prinz betrachtet das gemalte Zeichen lange. «Wer ist sie?» Ein Diener stol
 ### Quiz 6
 
 1. Was ist eine Standalone Component? Was ist an die Stelle der `NgModule`-Deklarationen getreten?
+- Die Component deklariert sich selbts. Früher musste man das über NgModule machen, heute ist das deprecated.
+- Ähnlich wie bei NestJS kommt hier ein imports array mit dem @Component decorator
 2. `signal`, `computed`, `effect`: Wann passt was? Warum sollte ein `effect` kein anderes Signal setzen?
+- signal: variable mit wrapper. Signal wird ausgegeben, sobald sich die variable verändert.
+- computed: berechnetes signal aus einer expression berechnet wird
+- effect: event, welches ausgelöst wird
 3. Warum aktualisiert `words().push(w)` die Ansicht nicht, `words.update(...)` aber schon?
-4. Was ändert `OnPush`? Welche Auslöser sorgen dafür, dass eine `OnPush`-Component neu geprüft wird? (Drei klassische, dazu kommen Signals.)
-5. Wofür ist `track` in `@for` da? Was geht schief, wenn eine umsortierte Liste nach Index getrackt wird?
-6. Wie schickt ein Child Daten an seinen Parent? Wie teilen sich zwei Geschwister-Components State?
-7. Was hat zone.js gemacht, und warum kommt modernes Angular ohne aus?
+- update meldet eine Änderung. push verändert nur das array, hat aber keine signalisierung über die reference.
+4. Wofür ist `track` in `@for` da? Was geht schief, wenn eine umsortierte Liste nach Index getrackt wird?
+- track ist für das Tracken eines unique identifiers. Die ID muss unique sein und track wird so von Angualr vorgegeben.
+- tracken nach index würde die position der daten verwurschteln und landet beim falschen datensatz, wenn man z.B. mehr details anzeigen würde
+5. Wie schickt ein Child Daten an seinen Parent? Wie teilen sich zwei Geschwister-Components State?
+Das Child deklariert einen output und ruft deleted.emit() auf. Der Parent hört mit (deleted)="remove($event)" zu. Geschwister teilen sich State über einen Service mit Signals oder über den gemeinsamen Parent.
+6. Was hat zone.js gemacht, und warum kommt modernes Angular ohne aus?
+zone.js klinkte sich in die change events des browsers ein und löste die Change Detection aus. Es wusste nur, dass etwas passiert war, aber nicht, was sich geändert hatte. Signals melden genau das, deshalb braucht es zone.js nicht mehr.
 
 ---
 

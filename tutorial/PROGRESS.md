@@ -16,7 +16,7 @@ An empty status means not started.
 | | [3. Validation and error handling](03-validation-and-error-handling.md) | DONE |
 | | [4. Persistence with JPA and Flyway](04-persistence-with-jpa-and-flyway.md) | DONE |
 | | [5. Testing the backend](05-testing-the-backend.md) | DONE |
-| Frontend | [6. Components and signals](06-components-and-signals.md) |  |
+| Frontend | [6. Components and signals](06-components-and-signals.md) | DONE |
 | | [7. Services, dependency injection and HTTP](07-services-dependency-injection-and-http.md) |  |
 | | [8. Routing](08-routing.md) |  |
 | | [9. Forms](09-forms.md) |  |
